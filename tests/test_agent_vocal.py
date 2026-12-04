@@ -748,3 +748,108 @@ def test_attente_decrit_le_prochain_widget_pour_une_interface(agent):
 
     r = agent.traiter_texte(sid, agent.utilisatrice_id, "ayi")  # ne veut rien faire d'autre
     assert r["attente"] == "menu"
+
+
+def _ajouter_article_connu(agent, nom: str) -> None:
+    bd = agent._session_factory()
+    bd.add(db.Stock(utilisatrice_id=agent.utilisatrice_id, article=nom, quantite_actuelle=0, seuil_alerte=0))
+    bd.commit()
+    bd.close()
+
+
+def test_suggestion_article_propose_puis_remplace_sur_oui(agent):
+    """Un article saisi proche (mais pas identique) d'un article déjà connu
+
+    déclenche une proposition "tu veux dire X ?" (correction avec
+    confirmation, demandée par Mohamed le 2026-11-30, blocage explicitement
+    laissé de côté) - un "owo" ("oui") remplace la valeur saisie par
+    l'article connu avant de poursuivre normalement jusqu'à l'enregistrement.
+    """
+    _ajouter_article_connu(agent, "Savon")
+    sid = agent.demarrer_session(agent.utilisatrice_id)
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "n ye savno saba feere wa bi duuru")
+    assert r["attente"] == "confirmation_article:Savon"
+    assert "Savon" in r["message"]
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "owo")
+    assert r["attente"] == "confirmation"
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "owo")
+    assert r["contrat"]["action"] == "enregistrer"
+
+    bd = agent._session_factory()
+    transaction = bd.query(db.Transaction).filter_by(utilisatrice_id=agent.utilisatrice_id).one()
+    assert transaction.article == "Savon"
+
+
+def test_suggestion_article_garde_le_texte_original_sur_non(agent):
+    """Un "ayi" ("non") à la suggestion garde le texte tel que saisi/dit -
+
+    jamais de blocage ni de re-demande (contrairement à CHAMPS_A_CONFIRMER_
+    UNITAIREMENT : un nom d'article mal compris se corrige sans risque, voir
+    messages_bambara.confirmer_champ).
+    """
+    _ajouter_article_connu(agent, "Savon")
+    sid = agent.demarrer_session(agent.utilisatrice_id)
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "n ye savno saba feere wa bi duuru")
+    assert r["attente"] == "confirmation_article:Savon"
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "ayi")
+    assert r["attente"] == "confirmation"
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "owo")
+    assert r["contrat"]["action"] == "enregistrer"
+
+    bd = agent._session_factory()
+    transaction = bd.query(db.Transaction).filter_by(utilisatrice_id=agent.utilisatrice_id).one()
+    assert transaction.article == "savno"
+
+
+def test_aucune_suggestion_si_larticle_saisi_correspond_deja(agent):
+    """Pas de question inutile quand l'article tapé/dit correspond déjà
+
+    (insensible à la casse) à un article connu : on passe directement à
+    l'étape suivante.
+    """
+    _ajouter_article_connu(agent, "Savon")
+    sid = agent.demarrer_session(agent.utilisatrice_id)
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "n ye savon saba feere wa bi duuru")
+    assert r["attente"] == "confirmation"
+
+
+def test_aucune_suggestion_si_aucun_article_connu_nest_proche(agent):
+    """Pas de suggestion hasardeuse quand rien dans les articles connus ne
+
+    ressemble à ce qui a été saisi (voir moteur_decision.trouver_article_
+    proche) : on ne force jamais une correspondance.
+    """
+    _ajouter_article_connu(agent, "Savon")
+    sid = agent.demarrer_session(agent.utilisatrice_id)
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "n ye misi saba feere wa bi duuru")
+    assert r["attente"] == "confirmation"
+
+
+def test_suggestion_article_ne_se_repropose_pas_au_champ_suivant(agent):
+    """Une fois tranchée (oui ou non), la même suggestion ne doit pas
+
+    revenir quand un champ suivant est rempli séparément (article reste
+    dans contrat["champs"] à chaque tour une fois réglé - voir
+    agent_vocal._detecter_suggestion_article/etat.article_verifie).
+    """
+    _ajouter_article_connu(agent, "Savon")
+    sid = agent.demarrer_session(agent.utilisatrice_id)
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "n ye savno feere")
+    assert r["attente"] == "confirmation_article:Savon"
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "ayi")
+    assert r["attente"] == "champ:quantite"
+
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "saba")
+    assert r["attente"] == "confirmation_champ:quantite"
+    r = agent.traiter_texte(sid, agent.utilisatrice_id, "owo")
+    assert r["attente"] == "champ:montant_fcfa"

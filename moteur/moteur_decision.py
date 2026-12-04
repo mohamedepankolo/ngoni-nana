@@ -17,6 +17,7 @@ Contrat de sortie (identique à celui du document d'architecture) : un objet
 {"intention", "champs", "confiance", "action"}, pour pouvoir tester ce moteur
 sur du texte seul, sans dépendre de l'ASR, du TTS ni de la téléphonie.
 """
+import difflib
 from dataclasses import dataclass, field
 
 from montants import ET, NUMERAUX, extraire_nombres, normaliser
@@ -179,6 +180,27 @@ def est_une_redite_numerique_fiable(texte: str) -> bool:
     réel 2026-10-09, voir agent_vocal.py).
     """
     return bool(extraire_nombres(texte)) and not _mots_restants(texte)
+
+
+def trouver_article_proche(nom: str, articles_connus: list[str], seuil: float = 0.72) -> str | None:
+    """Retourne, parmi articles_connus, celui le plus proche de nom si la
+
+    ressemblance dépasse seuil (comparaison insensible à la casse) - sinon
+    None. Sert uniquement à PROPOSER "tu veux dire X ?" (voir
+    agent_vocal._detecter_suggestion_article/_traiter_confirmation_article) :
+    la décision finale reste toujours à l'utilisatrice, jamais de blocage ni
+    de remplacement automatique ici. Pure (aucun accès base de données,
+    comme le reste de ce module) : articles_connus est fourni par l'appelant
+    (moteur/base_donnees.py::lister_tiers). Seuil choisi empiriquement, pas
+    encore éprouvé en test réel avec de vraies confusions ASR/frappe
+    bambara - à ajuster si observé trop sensible ou trop permissif.
+    """
+    nom_normalise = nom.strip().lower()
+    if not nom_normalise or not articles_connus:
+        return None
+    par_forme_normalisee = {a.strip().lower(): a for a in articles_connus}
+    proches = difflib.get_close_matches(nom_normalise, par_forme_normalisee.keys(), n=1, cutoff=seuil)
+    return par_forme_normalisee[proches[0]] if proches else None
 
 
 def _affiner_intention_capital(texte: str, intention: str | None) -> str | None:
