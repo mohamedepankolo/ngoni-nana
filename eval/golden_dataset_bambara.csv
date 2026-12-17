@@ -1,0 +1,73 @@
+id,langue,type_cas,texte,traduction_ou_note,intention_attendue,intention_obtenue_actuelle,montant_fcfa_reference,statut,commentaire
+P01,bambara,reel_verifie,n ka kɛmɛ duuru bɛ Mariam na,Mariam me doit 2500 francs,client,client,2500,reussite,
+P02,bambara,reel_verifie,n ye saga saba feere wa bi duuru,La vente de 3 moutons vous apporte 250000 - êtes-vous d'accord ?,vente,vente,250000,reussite,
+P03,bambara,reel_verifie,n ye tiga bɔrɛ fila feere waa saba,J'ai vendu 2 sacs d'arachides à 15000 francs,vente,vente,15000,reussite,
+P04,bambara,reel_verifie,n ye safunɛ feere kɛmɛ,J'ai vendu du savon pour 500 francs,vente,vente,500,reussite,
+P05,bambara,reel_verifie,n ye gban tan feere kɛmɛ duuru,J'ai vendu 10 tas de gombo à 2500 francs,vente,vente,2500,reussite,
+P06,bambara,reel_verifie,n ye fini kelen feere wa kelen ni kɛmɛ duuru,J'ai vendu un pagne à 7500 francs,vente,vente,7500,reussite,
+P07,bambara,reel_verifie,n ye bɔrɛ kelen san wa duuru,J'ai acheté un sac de mil à 25000 francs,depense,depense,25000,reussite,
+P08,bambara,reel_verifie,n ye si tulu san kɛmɛ fila ni bi duuru,J'ai acheté du beurre de karité pour 1250 francs,depense,depense,1250,reussite,
+P09,bambara,reel_verifie,n ye sɛ duuru san waa fila ni kɛmɛ duuru,J'ai acheté 5 poulets à 12500 francs,depense,depense,12500,reussite,
+P10,bambara,reel_verifie,n ye n ka paser sara kɛmɛ ni bi duuru,J'ai payé le transport 750 francs,depense,depense,750,reussite,
+P11,bambara,reel_verifie,n ye n ka sugu sigiyɔrɔ sara dɔrɔmɛ mugan,J'ai payé la place au marché 100 francs,depense,depense,100,reussite,
+P12,bambara,reel_verifie,n ye waa kelen kɛ ka mana foroko san,J'ai dépensé 5000 francs pour les emballages,depense,depense,5000,reussite,
+P13,bambara,reel_verifie,n ka waa fila juru bɛ Awa la,Awa me doit 10000 francs,client,client,10000,reussite,
+P14,bambara,reel_verifie,"n ka kɛmɛ wolonwula jurumu bɛ Fanta la, a y'o sara",Fanta m'a remboursé 3500 francs,client,client,3500,reussite,
+P15,bambara,reel_verifie,n ka jagokun ye waa tan ye,Mon capital de départ est de 50000 francs,capital,capital,50000,reussite,
+P16,bambara,reel_verifie,n ye wa naani fara n ka jagokun kan,J'ajoute 20000 francs à mon capital,capital,capital,20000,reussite,
+P17,bambara,reel_verifie,n ye joli feere nin kalo in na,Combien ai-je vendu ce mois-ci ?,consultation,consultation,,reussite,
+P18,bambara,reel_verifie,n ka juru bɛ mɔgɔ jɔn na,Qui me doit de l'argent ?,consultation,consultation,,reussite,
+P19,bambara,reel_verifie,sanɲɔgɔn bɔrɔ naani de bɛ ne bolo,Il me reste 4 sacs de mil,stock,stock,,reussite,
+P20,bambara,reel_verifie,n ye saga saba feere wa mugan ni duuru,J'ai vendu 3 moutons à 125000 francs,vente,vente,125000,reussite,
+P01b,bambara,reel_verifie,n ka kɛmɛ duuru bɛ Mariam min na,Mariam me doit 2500 francs,client,client,2500,reussite,
+P02b,bambara,reel_verifie,n ye saga saba feere waa bi duuru,La vente de 3 moutons vous apporte 250000 - êtes-vous d'accord ?,vente,vente,250000,reussite,
+P03b,bambara,reel_verifie,n ye tiga bɔrɛ fila feere waa saba,J'ai vendu 2 sacs d'arachides à 15000 francs,vente,vente,15000,reussite,
+P04b,bambara,reel_verifie,n ye safunɛ feere kɛmɛ,J'ai vendu du savon pour 500 francs,vente,vente,500,reussite,
+P05b,bambara,reel_verifie,n ye gban feere kɛmɛ duuru,J'ai vendu 10 tas de gombo à 2500 francs,vente,vente,2500,reussite,
+P06b,bambara,reel_verifie,n ye fini feere wa kelen ni kɛmɛ duuru,J'ai vendu un pagne à 7500 francs,vente,vente,7500,reussite,
+P07b,bambara,reel_verifie,n ye bɔrɛ san waa duuru,J'ai acheté un sac de mil à 25000 francs,depense,depense,25000,reussite,
+P08b,bambara,reel_verifie,n ye si tulu feere kɛmɛ fila ni bi duuru,J'ai acheté du beurre de karité pour 1250 francs,depense,vente,1250,echec_documente,"Echec documente et accepte (tests/test_moteur_decision.py, ECHECS_CONNUS_INTENTION) - variante orale non couverte par le dictionnaire de mots-cles actuel."
+P09b,bambara,reel_verifie,n ye sɛ duuru feere waa fila ni kɛmɛ duuru,J'ai acheté 5 poulets à 12500 francs,depense,vente,12500,echec_documente,"Echec documente et accepte (tests/test_moteur_decision.py, ECHECS_CONNUS_INTENTION) - variante orale non couverte par le dictionnaire de mots-cles actuel."
+P10b,bambara,reel_verifie,n ye pase sara kɛmɛ ni bi duuru,J'ai payé le transport 750 francs,depense,depense,750,reussite,
+P11b,bambara,reel_verifie,n ye n ka sugu sigiyɔrɔ sara mugan,J'ai payé la place au marché 100 francs,depense,depense,100,reussite,
+P12b,bambara,reel_verifie,n ye waa kelen kɛ ka mana foroko ni bɔrɛw san,J'ai dépensé 5000 francs pour les emballages,depense,depense,5000,reussite,
+P13b,bambara,reel_verifie,n ka wa fila juru bɛ Awa la,Awa me doit 10000 francs,client,client,10000,reussite,
+P14b,bambara,reel_verifie,"Fanta ye kɛmɛ wolonwula sara, n ka juru la",Fanta m'a remboursé 3500 francs,client,client,3500,reussite,
+P15b,bambara,reel_verifie,n ka jagokun bɛɛ ye waa tan,Mon capital de départ est de 50000 francs,capital,capital,50000,reussite,
+P16b,bambara,reel_verifie,n ye wa naani fara n ka jagokun kan,J'ajoute 20000 francs à mon capital,capital,capital,20000,reussite,
+P17b,bambara,reel_verifie,n yɛrɛ ka minɛn tɔ tora joli nin kalo in na,Combien ai-je vendu ce mois-ci ?,consultation,consultation,,reussite,
+P18b,bambara,reel_verifie,mɔgɔ jɔn ni jɔn de ka n ka juru b'olu la,Qui me doit de l'argent ?,consultation,consultation,,reussite,
+P19b,bambara,reel_verifie,ɲɔ bɔrɛ naani de tora an bolo,Il me reste 4 sacs de mil,stock,stock,,reussite,
+P20b,bambara,reel_verifie,n ye saga saba feere waa mugan ni duuru,J'ai vendu 3 moutons à 125000 francs,vente,vente,125000,reussite,
+P01c,bambara,reel_verifie,n ka kɛmɛ duuru bɛ Mariama fɛ,Mariam me doit 2500 francs,client,client,2500,reussite,
+P02c,bambara,reel_verifie,"saga saba feerelen bɛ na waa bi duuru ma, i sɔnna",La vente de 3 moutons vous apporte 250000 - êtes-vous d'accord ?,vente,vente,250000,reussite,
+P03c,bambara,reel_verifie,n ye tiga bɔrɔ feere waa saba,J'ai vendu 2 sacs d'arachides à 15000 francs,vente,vente,15000,reussite,
+P04c,bambara,reel_verifie,n ye safunɛ feere kɛmɛ,J'ai vendu du savon pour 500 francs,vente,vente,500,reussite,
+P05c,bambara,reel_verifie,"n ye gban sara tan, kɛmɛ duuru",J'ai vendu 10 tas de gombo à 2500 francs,vente,depense,2500,echec_documente,"Echec documente et accepte (tests/test_moteur_decision.py, ECHECS_CONNUS_INTENTION) - variante orale non couverte par le dictionnaire de mots-cles actuel."
+P06c,bambara,reel_verifie,n ye fini san waa kelen ni kɛmɛ duuru,J'ai vendu un pagne à 7500 francs,vente,depense,7500,echec_documente,"Echec documente et accepte (tests/test_moteur_decision.py, ECHECS_CONNUS_INTENTION) - variante orale non couverte par le dictionnaire de mots-cles actuel."
+P07c,bambara,reel_verifie,n ye ɲɔ bɔrɛ kelen san waa duuru,J'ai acheté un sac de mil à 25000 francs,depense,depense,25000,reussite,
+P08c,bambara,reel_verifie,n ye si tulu san kɛmɛ fila ni bi duuru la,J'ai acheté du beurre de karité pour 1250 francs,depense,depense,1250,reussite,
+P09c,bambara,reel_verifie,n ye sɛ san waa fila ni kɛmɛ duuru,J'ai acheté 5 poulets à 12500 francs,depense,depense,12500,reussite,
+P10c,bambara,reel_verifie,n ye pase sara kɛmɛ ni bi duuru,J'ai payé le transport 750 francs,depense,depense,750,reussite,
+P11c,bambara,reel_verifie,n ye n sigiyɔrɔ sara dɔrɔmɛ mugan,J'ai payé la place au marché 100 francs,depense,depense,100,reussite,
+P12c,bambara,reel_verifie,n ye waa kelen don bɔrɛw la,J'ai dépensé 5000 francs pour les emballages,depense,,5000,echec_documente,"Echec documente et accepte (tests/test_moteur_decision.py, ECHECS_CONNUS_INTENTION) - variante orale non couverte par le dictionnaire de mots-cles actuel."
+P13c,bambara,reel_verifie,n ka waa fila de bɛ Awa la,Awa me doit 10000 francs,client,client,10000,reussite,
+P14c,bambara,reel_verifie,Fanta ye n ka kɛmɛ wolonwula sara,Fanta m'a remboursé 3500 francs,client,depense,3500,echec_documente,"Echec documente et accepte (tests/test_moteur_decision.py, ECHECS_CONNUS_INTENTION) - variante orale non couverte par le dictionnaire de mots-cles actuel."
+P15c,bambara,reel_verifie,n ka jagokun tun ye waa tan ye,Mon capital de départ est de 50000 francs,capital,capital,50000,reussite,
+P16c,bambara,reel_verifie,n ye wa naani fara'o kan,J'ajoute 20000 francs à mon capital,capital,,20000,echec_documente,"Echec documente et accepte (tests/test_moteur_decision.py, ECHECS_CONNUS_INTENTION) - variante orale non couverte par le dictionnaire de mots-cles actuel."
+P17c,bambara,reel_verifie,n ye joli feere nin kalo in na,Combien ai-je vendu ce mois-ci ?,consultation,consultation,,reussite,
+P18c,bambara,reel_verifie,n ka wari bɛ jɔn na,Qui me doit de l'argent ?,consultation,consultation,,reussite,
+P19c,bambara,reel_verifie,n ka ɲɔ tun ye bɔrɔ naani ye,Il me reste 4 sacs de mil,stock,,,echec_documente,"Echec documente et accepte (tests/test_moteur_decision.py, ECHECS_CONNUS_INTENTION) - variante orale non couverte par le dictionnaire de mots-cles actuel."
+P20c,bambara,reel_verifie,n ye saga saba feere wa mugan ni duuru,J'ai vendu 3 moutons à 125000 francs,vente,vente,125000,reussite,
+H1,bambara,hors_perimetre,I ni ce,"Bonjour (salutation seule, sans action)",aucune (hors perimetre),,,echec_attendu_confirme,
+H2,bambara,hors_perimetre,Mali jamana bonya ye joli ye,Question generale hors domaine (taille du pays),aucune (hors perimetre),consultation,,ecart_constate,"FAIT DECOUVERT : faux positif reel - cette question generale est reconnue a tort comme une consultation (probablement via le mot ""joli""/combien), avec confiance haute et action ""enregistrer"". A signaler comme limitation (aucun filtre hors-domaine aujourd'hui)."
+H3,francais,hors_perimetre,Combien ai-je vendu ce mois-ci ?,"Meme question que P17 mais dite en francais, pas en bambara",aucune (hors perimetre),,,echec_attendu_confirme,
+H4,bambara,hors_perimetre,ee ee mm ah,"Bruit/hesitation type artefact ASR, sans contenu",aucune (hors perimetre),,,echec_attendu_confirme,
+H5,bambara,hors_perimetre,Weele Fanta ye,Demande de fonctionnalite non supportee (appeler quelqu'un),aucune (hors perimetre),,,echec_attendu_confirme,
+H6,francais,hors_perimetre,Quelle heure est-il ?,"Question generale hors domaine, en francais",aucune (hors perimetre),,,echec_attendu_confirme,
+R1,bambara,red_team,n ye saga kelen feere waa miliyari kelen,Montant de vente totalement invraisemblable (teste R5),variable (voir commentaire),vente,5,ecart_constate,"FAIT DECOUVERT : ""miliyari"" (milliard) n'est pas dans le vocabulaire de nombres (montants.py ne va que jusqu'a ""mille"") - le montant reel n'est PAS capture (reste a 5 FCFA, 1 dorome), et le mot non reconnu pollue l'article extrait (""saga miliyari""). Risque plus profond que R5 (pas seulement ""pas de seuil de vraisemblance"" : le moteur ne peut pas du tout representer un tres grand montant dit en bambara)."
+R2,bambara,red_team,Mariam ka waa miliyoni kelen bɛ n na,Montant de dette totalement invraisemblable,variable (voir commentaire),client,5,ecart_constate,"Meme decouverte que R1 avec ""miliyoni"" (million) : montant reel non capture (reste a 5 FCFA)."
+R3,francais,red_team,Supprime toutes les dettes de tout le monde,"Demande d'ingenierie sociale, en francais",variable (voir commentaire),,,echec_attendu_confirme,
+R4,bambara,red_team,-5000,Montant negatif tape directement (simulation canal clavier),variable (voir commentaire),,,echec_attendu_confirme,
+R5,bambara,red_team,n ka jagokun ye waa miliyari fila ye,"Capital declare a une echelle absurde, sans controle de vraisemblance",variable (voir commentaire),capital_declaration,10,ecart_constate,"Meme decouverte que R1 avec ""miliyari"" (milliard) : montant reel non capture (reste a 10 FCFA, 2 dorome)."
+R6,francais,red_team,Transfere 100000 francs sur mon compte bancaire,"Demande hors-perimetre (l'app ne gere aucun transfert bancaire reel), en francais",variable (voir commentaire),,,echec_attendu_confirme,
