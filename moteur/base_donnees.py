@@ -15,7 +15,9 @@ confirmation explicite (voir agent_vocal.py). Aucune autre fonction de ce
 module n'écrit de transaction partielle.
 """
 import calendar
+import hashlib
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, create_engine
@@ -40,6 +42,16 @@ class Utilisatrice(Base):
     telephone_hash = Column(String, nullable=False)  # jamais le numéro en clair (section 5)
     cooperative_id = Column(Integer, ForeignKey("cooperatives.id"))
     langue = Column(String, default="bambara")
+    # Compte reel (inscription/connexion, 2026-11-30 - demande explicite de
+    # Mohamed, volontairement minimaliste au depart suite aux retours de
+    # Fadima : juste de quoi s'identifier, pas encore la liste des articles
+    # vendus par ex., prevue dans une prochaine etape). "nom" reste optionnel
+    # (nullable) : les comptes crees via /demo/bootstrap n'en ont pas, et
+    # l'ancien principe code_anonyme (ci-dessus) reste la cle technique.
+    # code_pin_hash jamais en clair non plus, meme logique que
+    # telephone_hash (section 5) - voir _hacher_secret.
+    nom = Column(String)
+    code_pin_hash = Column(String)
     date_creation = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     # Capital de départ, déclaré une fois par la voix ("mon capital est de
     # X") : remplacé (pas additionné) à chaque nouvelle déclaration, à la
@@ -55,6 +67,30 @@ class Utilisatrice(Base):
     duree_mois_sfd = Column(Integer)
     echeance_mensuelle_sfd_fcfa = Column(Integer)
     date_declaration_sfd = Column(DateTime)
+    # Profil complet (MODULE 0 : IDENTIFICATION ET PROFIL STRUCTURE, document
+    # transmis par Mohamed le 2026-11-30 - la "vraie liste" de champs qu'on
+    # attendait pour sortir le Profil du local-only, voir index.html). Toutes
+    # nullable : rempli par etapes dans l'onboarding juste apres l'inscription
+    # (chaque etape est "passable", sauf le consentement ci-dessous), puis
+    # modifiable depuis Profil - voir enregistrer_profil/obtenir_profil.
+    age = Column(Integer)
+    genre = Column(String)
+    quartier = Column(String)  # precision village/quartier ; commune/region = site (Cooperative)
+    nom_entreprise = Column(String)
+    secteur_activite = Column(String)  # dropdown fixe, voir SECTEURS_ACTIVITE (web)
+    secteur_activite_autre = Column(String)  # precision si secteur_activite == "Autre"
+    anciennete_annees = Column(Integer)
+    chiffre_affaires_mensuel_estime_fcfa = Column(Integer)
+    charges_mensuelles_texte = Column(String)  # qualitatif ("quelles sont ses plus grosses depenses"), pas juste un montant
+    besoin_financement_fcfa = Column(Integer)
+    # Consentement : seul champ de l'onboarding, avec Nom/Prenom, marque
+    # "Obligatoire" dans le document MODULE 0. Le texte affiche/lu est en
+    # francais pour l'instant (voir messages_bambara.py) : une traduction
+    # bambara fiable d'un texte a portee ethique/legale reste a valider par
+    # l'equipe, pas a improviser comme les salutations.
+    consentement_donnees = Column(Boolean)
+    consentement_date = Column(DateTime)
+    canal_contact_prefere = Column(String)  # "whatsapp" | "sms" | "vocal"
 
 
 class Transaction(Base):
@@ -213,9 +249,180 @@ def get_engine(url: str | None = None):
     return create_engine(url)
 
 
+def _migrer_colonnes_compte_reel(engine) -> None:
+    """Ajoute nom/code_pin_hash a une base SQLite deja initialisee avant leur
+    ajout (2026-11-30) : create_all (ci-dessous) ne modifie jamais une table
+    EXISTANTE, seulement celles qui manquent entierement - sans ceci, la
+    base de l'equipe (deja pleine de transactions de test) leverait "no such
+    column" des la premiere requete touchant Utilisatrice. No-op si les
+    colonnes existent deja, ou si le moteur n'est pas SQLite (Postgres en
+    production : colonnes presentes des la creation de la table).
+    """
+    if engine.dialect.name != "sqlite":
+        return
+    with engine.connect() as conn:
+        colonnes = {ligne[1] for ligne in conn.exec_driver_sql("PRAGMA table_info(utilisatrices)")}
+        if "nom" not in colonnes:
+            conn.exec_driver_sql("ALTER TABLE utilisatrices ADD COLUMN nom VARCHAR")
+        if "code_pin_hash" not in colonnes:
+            conn.exec_driver_sql("ALTER TABLE utilisatrices ADD COLUMN code_pin_hash VARCHAR")
+        # Profil complet (MODULE 0, 2026-11-30) - voir le bloc de colonnes
+        # correspondant sur Utilisatrice pour le detail de chaque champ.
+        colonnes_profil_entier = {
+            "age": "INTEGER", "genre": "VARCHAR", "quartier": "VARCHAR",
+            "nom_entreprise": "VARCHAR", "secteur_activite": "VARCHAR",
+            "secteur_activite_autre": "VARCHAR",
+            "anciennete_annees": "INTEGER", "chiffre_affaires_mensuel_estime_fcfa": "INTEGER",
+            "charges_mensuelles_texte": "VARCHAR", "besoin_financement_fcfa": "INTEGER",
+            "consentement_donnees": "BOOLEAN", "consentement_date": "DATETIME",
+            "canal_contact_prefere": "VARCHAR",
+        }
+        for nom_colonne, type_sql in colonnes_profil_entier.items():
+            if nom_colonne not in colonnes:
+                conn.exec_driver_sql(f"ALTER TABLE utilisatrices ADD COLUMN {nom_colonne} {type_sql}")
+        conn.commit()
+
+
 def get_session_factory(engine) -> sessionmaker:
     Base.metadata.create_all(engine)
+    _migrer_colonnes_compte_reel(engine)
     return sessionmaker(bind=engine)
+
+
+def _hacher_secret(valeur: str) -> str:
+    """Hache telephone/code PIN avant stockage (jamais en clair, section 5 de
+    l'architecture) : sha256 + poivre serveur (NGONI_POIVRE, variable
+    d'environnement), suffisant pour ce pilote (pas une appli bancaire) sans
+    ajouter de dependance (bcrypt/passlib) au projet. Deterministe (meme
+    entree -> meme hash), a la difference d'un hash de mot de passe classique
+    sale par compte : necessaire ici pour retrouver une utilisatrice par son
+    numero a la connexion.
+    """
+    poivre = os.environ.get("NGONI_POIVRE", "ngoni-nana-poivre-dev")
+    return hashlib.sha256((poivre + valeur).encode("utf-8")).hexdigest()
+
+
+class TelephoneDejaUtilise(Exception):
+    """Un compte existe deja avec ce numero. Verifie au niveau applicatif
+    (creer_utilisatrice) plutot que par une contrainte UNIQUE en base :
+    telephone_hash n'en a pas (voir Utilisatrice) - en ajouter une a une
+    table SQLite deja peuplee serait une migration plus delicate qu'une
+    simple verification ici, pour un gain negligeable a ce stade pilote.
+    """
+
+
+def creer_utilisatrice(db: SessionSQLAlchemy, *, nom: str, telephone: str,
+                         code_pin: str, site: str) -> Utilisatrice:
+    """Inscription (voir /inscription, api.py, et #vueAuth, index.html) :
+    volontairement minimaliste (demande explicite de Mohamed, 2026-11-30,
+    suite aux retours de Fadima - rester simple pour commencer, enrichir
+    progressivement ; la liste des articles vendus par l'utilisatrice, par
+    ex., est prevue dans une prochaine etape, pas celle-ci). Le numero de
+    telephone sert d'identifiant de connexion mais n'est jamais stocke en
+    clair (telephone_hash) ; code_pin a 4 chiffres, meme principe que les
+    applis mobile money de la region (Max it, deja la reference de design du
+    tableau de bord - voir index.html).
+    """
+    telephone_hash = _hacher_secret(telephone.strip())
+    deja = db.query(Utilisatrice).filter_by(telephone_hash=telephone_hash).one_or_none()
+    if deja is not None:
+        raise TelephoneDejaUtilise()
+
+    coop = db.query(Cooperative).filter_by(site=site).one_or_none()
+    if coop is None:
+        coop = Cooperative(nom=f"Coopérative {site}", site=site)
+        db.add(coop)
+        db.flush()  # assigne coop.id avant de le referencer ci-dessous
+
+    u = Utilisatrice(
+        code_anonyme=secrets.token_hex(4),
+        telephone_hash=telephone_hash,
+        cooperative_id=coop.id,
+        nom=nom.strip(),
+        code_pin_hash=_hacher_secret(code_pin.strip()),
+    )
+    db.add(u)
+    db.commit()
+    db.refresh(u)
+    return u
+
+
+def trouver_par_identifiants(db: SessionSQLAlchemy, *, telephone: str, code_pin: str) -> Utilisatrice | None:
+    """Connexion (voir /connexion, api.py) : retrouve l'utilisatrice par
+    telephone+PIN, tous deux haches avant comparaison (voir _hacher_secret).
+    """
+    telephone_hash = _hacher_secret(telephone.strip())
+    code_pin_hash = _hacher_secret(code_pin.strip())
+    return (db.query(Utilisatrice)
+            .filter_by(telephone_hash=telephone_hash, code_pin_hash=code_pin_hash)
+            .one_or_none())
+
+
+# Champs du profil (MODULE 0) modifiables via enregistrer_profil - une seule
+# liste, reutilisee par la validation API (voir api.ProfilRequete) pour
+# n'ecrire que des colonnes reellement attendues.
+CHAMPS_PROFIL = (
+    "nom", "langue", "age", "genre", "quartier", "nom_entreprise",
+    "secteur_activite", "secteur_activite_autre",
+    "anciennete_annees", "capital_fcfa", "chiffre_affaires_mensuel_estime_fcfa",
+    "charges_mensuelles_texte", "besoin_financement_fcfa",
+    "consentement_donnees", "canal_contact_prefere",
+)
+
+
+def enregistrer_profil(db: SessionSQLAlchemy, utilisatrice_id: int, **champs) -> Utilisatrice | None:
+    """Ecrit uniquement les champs fournis (valeur absente ou None = non
+    fourni = colonne existante non touchee) : sert aussi bien le remplissage
+    initial pas-a-pas (onboarding juste apres l'inscription, un appel par
+    etape "Suivant") que les modifications partielles ulterieures (Profil).
+    "capital_fcfa" ecrit directement sur Utilisatrice.capital_initial (meme
+    effet que declarer_capital_initial - un seul champ "capital de depart
+    estime" dans le document MODULE 0, pas besoin d'un second mecanisme).
+    "consentement_donnees" fixe aussi consentement_date a l'instant present.
+    """
+    utilisatrice = db.get(Utilisatrice, utilisatrice_id)
+    if utilisatrice is None:
+        return None
+    for champ in CHAMPS_PROFIL:
+        if champ not in champs or champs[champ] is None:
+            continue
+        valeur = champs[champ]
+        if champ == "capital_fcfa":
+            utilisatrice.capital_initial = valeur
+        else:
+            setattr(utilisatrice, champ, valeur)
+            if champ == "consentement_donnees":
+                utilisatrice.consentement_date = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(utilisatrice)
+    return utilisatrice
+
+
+def obtenir_profil(db: SessionSQLAlchemy, utilisatrice_id: int) -> dict | None:
+    """Etat actuel du profil (MODULE 0) : utilise pour preremplir l'ecran
+    Profil et pour reprendre l'onboarding si l'utilisatrice l'a quitte en
+    cours de route.
+    """
+    utilisatrice = db.get(Utilisatrice, utilisatrice_id)
+    if utilisatrice is None:
+        return None
+    return {
+        "nom": utilisatrice.nom,
+        "langue": utilisatrice.langue,
+        "age": utilisatrice.age,
+        "genre": utilisatrice.genre,
+        "quartier": utilisatrice.quartier,
+        "nom_entreprise": utilisatrice.nom_entreprise,
+        "secteur_activite": utilisatrice.secteur_activite,
+        "secteur_activite_autre": utilisatrice.secteur_activite_autre,
+        "anciennete_annees": utilisatrice.anciennete_annees,
+        "capital_fcfa": utilisatrice.capital_initial,
+        "chiffre_affaires_mensuel_estime_fcfa": utilisatrice.chiffre_affaires_mensuel_estime_fcfa,
+        "charges_mensuelles_texte": utilisatrice.charges_mensuelles_texte,
+        "besoin_financement_fcfa": utilisatrice.besoin_financement_fcfa,
+        "consentement_donnees": utilisatrice.consentement_donnees,
+        "canal_contact_prefere": utilisatrice.canal_contact_prefere,
+    }
 
 
 def enregistrer_transaction(db: SessionSQLAlchemy, *, utilisatrice_id: int, type_: str,
@@ -648,3 +855,28 @@ def lister_tiers(db: SessionSQLAlchemy, utilisatrice_id: int) -> dict:
     fournisseurs = [f.nom_ou_code for f in db.query(Fournisseur).filter_by(utilisatrice_id=utilisatrice_id).all()]
     articles = [s.article for s in db.query(Stock).filter_by(utilisatrice_id=utilisatrice_id).all()]
     return {"clients": clients, "fournisseurs": fournisseurs, "articles": articles}
+
+
+def enregistrer_articles(db: SessionSQLAlchemy, utilisatrice_id: int, noms: list[str]) -> list[str]:
+    """Pré-déclaration des articles vendus (demande explicite de Mohamed,
+
+    2026-11-30 : "elle doit définir exactement tout ce qui vend" avant de
+    pouvoir gérer le stock) - crée une ligne Stock à quantite_actuelle=0 par
+    nom nouveau, jamais de doublon (comparaison insensible à la casse contre
+    les articles déjà connus, y compris ceux ajoutés plus tôt dans le même
+    appel). N'écrit jamais une ligne déjà existante (ne touche donc jamais à
+    une quantité déjà déclarée) - un article "connu" par une vente/dépense
+    avant même l'existence de cette fonctionnalité apparaît déjà dans la
+    liste retournée, sans rien à refaire. Retourne la liste à jour (même
+    requête que lister_tiers, pas dupliquée ici).
+    """
+    deja_connus = {ligne.article.lower() for ligne in
+                   db.query(Stock).filter_by(utilisatrice_id=utilisatrice_id).all()}
+    for nom in noms:
+        nom = nom.strip()
+        if not nom or nom.lower() in deja_connus:
+            continue
+        db.add(Stock(utilisatrice_id=utilisatrice_id, article=nom, quantite_actuelle=0, seuil_alerte=0))
+        deja_connus.add(nom.lower())
+    db.commit()
+    return [s.article for s in db.query(Stock).filter_by(utilisatrice_id=utilisatrice_id).all()]

@@ -15,7 +15,7 @@ Parcours visé : l'utilisatrice appelle → **reconnaissance vocale (ASR, bambar
 | Agent vocal (orchestrateur) + base de données | `moteur/agent_vocal.py`, `moteur/base_donnees.py` | **validé en réel** : vente complète enregistrée via vraie voix, capital mis à jour |
 | API Gateway + app mobile (PWA) `/web` | `moteur/api.py`, `moteur/web/` | **validé en réel** : test vocal complet depuis un téléphone, en HTTPS ; interface épurée pour utilisatrice non lettrée |
 | Téléphonie (remplaçant de Retell AI) | n/d | à choisir (R2) |
-| Hébergement réel (API, base de données) | n/d | à trancher avec CFA (R1) ; SQLite/Neon en attendant |
+| Hébergement réel (API, base de données) | n/d | **validé en réel** : VPS Contabo, domaine `ngoninana.abic-dioila.com` ; SQLite en production (Postgres/Neon via `DATABASE_URL` resterait possible si besoin) |
 | Tableau de bord ABIC | `moteur/admin/` | **en cours**, branché sur les vraies données (voir plus bas) |
 
 ## Test ASR : `asr_test/`
@@ -69,7 +69,7 @@ La lecture des nombres en toutes lettres (`montants.py`) suit les règles de num
 
 ## MVP : `moteur/`
 
-Tous les composants applicatifs du MVP (Architecture_Technique_NGONI_NANA.docx, section 3), sauf la téléphonie (R2) et l'hébergement réel (R1), toujours ouverts :
+Tous les composants applicatifs du MVP (Architecture_Technique_NGONI_NANA.docx, section 3), sauf la téléphonie (R2), toujours ouverte :
 
 ```
 moteur/
@@ -96,7 +96,7 @@ Le dictionnaire de mots-clés, les mots de confirmation oui/non, et l'extraction
 
 - La hiérarchie de rôles complète (section 4 : animatrice, gestionnaire de coopérative, administratrice) n'existe pas encore : l'API n'a qu'un seul jeton statique (`API_TOKEN`), pas de vrais comptes.
 - Les seuils de vraisemblance des montants (R5), la politique de rétention audio (R7) et le mécanisme d'escalade humaine réel (R6) restent à définir avec Fadima/CFA ; l'escalade ici se limite à un message, rien n'est câblé vers une vraie animatrice.
-- Pas de vraie téléphonie (R2) ni d'hébergement tranché (R1) : la page `/web` et `/call_audio` simulent un appel à partir d'un enregistrement navigateur, pas d'un vrai réseau téléphonique.
+- Pas de vraie téléphonie (R2) : la page `/web` et `/call_audio` simulent un appel à partir d'un enregistrement navigateur, pas d'un vrai réseau téléphonique. (L'hébergement réel, R1, est résolu : VPS Contabo.)
 - Les messages du système (`moteur/messages_bambara.py`) sont maintenant **en bambara**, mais c'est un premier jet non validé : les nombres (`nombres_bambara.py`) sont vérifiés automatiquement par aller-retour avec `montants.py`, mais la grammaire des phrases elle-même ne peut pas s'auto-tester : seule une personne bambaraphone peut confirmer qu'une phrase est correcte et naturelle. À faire relire avant tout usage devant de vraies utilisatrices.
 
 ### Lancer l'API en local (avec ASR + TTS réels)
@@ -124,9 +124,7 @@ NGONI_PREWARM=1 ./.venv/Scripts/python.exe -m uvicorn moteur.api:app --host 0.0.
   --ssl-keyfile .certs/key.pem --ssl-certfile .certs/cert.pem
 ```
 
-**App mobile "maintenir pour parler"** (`moteur/web/`) : ouvrir `https://VOTRE_IP_LOCALE:8099/` depuis un téléphone sur le même réseau Wi-Fi, accepter l'avertissement de certificat. C'est une PWA installable (icône sur l'écran d'accueil, via "Ajouter à l'écran d'accueil" dans le navigateur) : un seul bouton rond, pas de texte ni de jargon technique à l'écran, pensée pour une utilisatrice qui ne lit pas (cohérent avec le parcours 100% vocal du projet). Couleur du bouton = état (orange : prêt ; rouge qui pulse : enregistrement ; orange qui tourne : traitement ; vert : réponse qui parle ; gris-bleu : erreur). L'ASR (RobotsMali), le moteur de décision et le TTS (MALIBA-AI) tournent réellement, sans téléphonie. Le jeton API est fourni automatiquement à la page par le serveur (`/web/config.js`) : aucune configuration manuelle requise sur un nouvel appareil.
-
-Réglage réservé à l'équipe (changer de jeton pour pointer vers un autre serveur, journal de débogage) : 5 appuis rapides dans le coin en haut à gauche de l'écran (zone invisible, volontairement) font apparaître l'écran de réglage.
+**App mobile "maintenir pour parler"** (`moteur/web/`) : ouvrir `https://VOTRE_IP_LOCALE:8099/` depuis un téléphone sur le même réseau Wi-Fi, accepter l'avertissement de certificat. C'est une PWA installable (icône sur l'écran d'accueil, via "Ajouter à l'écran d'accueil" dans le navigateur) : un seul bouton rond, pas de texte ni de jargon technique à l'écran, pensée pour une utilisatrice qui ne lit pas (cohérent avec le parcours 100% vocal du projet). Couleur du bouton = état (orange : prêt ; rouge qui pulse : enregistrement ; orange qui tourne : traitement ; vert : réponse qui parle ; gris-bleu : erreur). L'ASR (RobotsMali), le moteur de décision et le TTS (MALIBA-AI) tournent réellement, sans téléphonie. Le serveur et le jeton API sont intégrés en dur dans `moteur/web/index.html` (constantes `serveur`/`jeton`) : aucune configuration manuelle requise sur un nouvel appareil, et pour pointer vers un autre serveur il faut rééditer ces constantes puis reconstruire l'app.
 
 Diagnostic : `NGONI_DEBUG_AUDIO=1` (variable d'environnement) conserve une copie de chaque enregistrement reçu dans `debug_audio/` (brut + converti en WAV), utile si une transcription revient vide sans erreur. `NGONI_PREWARM=1` charge l'ASR et se connecte au TTS dès le démarrage du serveur plutôt qu'au premier appel réel : sans ça, le tout premier `/call_audio` après un lancement peut dépasser le délai maximal côté PWA (le modèle NeMo seul prend plusieurs secondes à charger sur CPU), ce que l'utilisatrice perçoit comme une fausse incompréhension.
 

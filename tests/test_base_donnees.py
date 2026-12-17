@@ -318,3 +318,63 @@ def test_expirer_sessions_anciennes_marque_les_vieilles_incompletes(bd):
     assert expirees == [vieille.id]
     assert bd.get(db.SessionAppel, vieille.id).statut == "expiree"
     assert bd.get(db.SessionAppel, recente.id).statut == "incomplete"
+
+
+def test_enregistrer_profil_puis_obtenir_profil_round_trip(bd):
+    db.enregistrer_profil(
+        bd, bd.utilisatrice_id, age=34, genre="Femme", quartier="Sirakoro",
+        nom_entreprise="Savons Fatoumata", secteur_activite="Artisanat",
+        anciennete_annees=5,
+        capital_fcfa=20_000, chiffre_affaires_mensuel_estime_fcfa=50_000,
+        charges_mensuelles_texte="Transport, loyer", besoin_financement_fcfa=100_000,
+        consentement_donnees=True, canal_contact_prefere="whatsapp",
+    )
+
+    profil = db.obtenir_profil(bd, bd.utilisatrice_id)
+
+    assert profil["age"] == 34
+    assert profil["nom_entreprise"] == "Savons Fatoumata"
+    assert profil["capital_fcfa"] == 20_000
+    assert profil["consentement_donnees"] is True
+    assert bd.get(db.Utilisatrice, bd.utilisatrice_id).consentement_date is not None
+
+
+def test_enregistrer_profil_partiel_ne_touche_pas_les_champs_deja_remplis(bd):
+    db.enregistrer_profil(bd, bd.utilisatrice_id, age=28, genre="Femme")
+    db.enregistrer_profil(bd, bd.utilisatrice_id, nom_entreprise="Couture Awa")
+
+    profil = db.obtenir_profil(bd, bd.utilisatrice_id)
+
+    assert profil["age"] == 28
+    assert profil["genre"] == "Femme"
+    assert profil["nom_entreprise"] == "Couture Awa"
+
+
+def test_enregistrer_profil_utilisatrice_inexistante_renvoie_none(bd):
+    assert db.enregistrer_profil(bd, 999_999, age=30) is None
+    assert db.obtenir_profil(bd, 999_999) is None
+
+
+def test_enregistrer_articles_cree_une_ligne_stock_a_zero_par_nom(bd):
+    articles = db.enregistrer_articles(bd, bd.utilisatrice_id, ["Riz", "Mil", "Savon"])
+
+    assert articles == ["Riz", "Mil", "Savon"]
+    for nom in ("Riz", "Mil", "Savon"):
+        ligne = db.consulter_stock(bd, bd.utilisatrice_id, nom)
+        assert ligne.quantite_actuelle == 0
+
+
+def test_enregistrer_articles_ignore_les_doublons_insensibles_a_la_casse(bd):
+    db.enregistrer_articles(bd, bd.utilisatrice_id, ["Riz"])
+    articles = db.enregistrer_articles(bd, bd.utilisatrice_id, ["riz", "RIZ", "Mil"])
+
+    assert articles == ["Riz", "Mil"]
+
+
+def test_enregistrer_articles_ne_touche_pas_une_quantite_deja_declaree(bd):
+    db.enregistrer_mouvement_stock(bd, utilisatrice_id=bd.utilisatrice_id, article="riz", quantite=50)
+
+    db.enregistrer_articles(bd, bd.utilisatrice_id, ["riz", "mil"])
+
+    assert db.consulter_stock(bd, bd.utilisatrice_id, "riz").quantite_actuelle == 50
+    assert db.consulter_stock(bd, bd.utilisatrice_id, "mil").quantite_actuelle == 0

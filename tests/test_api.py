@@ -76,17 +76,6 @@ def test_prechauffage_actif_charge_asr_et_tts_au_demarrage(monkeypatch):
     assert appels == ["asr", "tts"]
 
 
-def test_web_config_js_fournit_le_jeton_sans_authentification():
-    # La page de test doit pouvoir obtenir son propre jeton sans deja en
-    # presenter un (sinon impossible a amorcer) : voir api.py, config_web().
-    # Evite au testeur de devoir taper le jeton a la main sur chaque appareil.
-    client = TestClient(app)
-    r = client.get("/web/config.js")
-    assert r.status_code == 200
-    assert r.headers["content-type"].startswith("application/javascript")
-    assert r.text == 'window.NGONI_JETON = "jeton-de-test";\n'
-
-
 def test_health_ne_demande_aucune_authentification():
     client = TestClient(app)
     r = client.get("/health")
@@ -406,3 +395,140 @@ def test_call_audio_echec_tts_garde_quand_meme_le_message_du_moteur(monkeypatch)
     assert corps["intention"] == "vente"
     assert corps["action"] == "demander_confirmation"
     assert corps["audio_base64"]  # clip de secours, pas l'audio genere (qui a echoue)
+
+
+# --- Inscription / connexion (comptes réels, voir #vueAuth, index.html) ---
+
+def test_inscription_puis_connexion():
+    client = TestClient(app)
+    r = client.post("/inscription", headers=ENTETES, json={
+        "nom": "Fatoumata", "telephone": "70000000", "code_pin": "1234", "site": "Dioïla",
+    })
+    assert r.status_code == 200
+    corps = r.json()
+    assert corps["nom"] == "Fatoumata"
+    utilisatrice_id = corps["utilisatrice_id"]
+
+    r = client.post("/connexion", headers=ENTETES, json={"telephone": "70000000", "code_pin": "1234"})
+    assert r.status_code == 200
+    assert r.json() == {"utilisatrice_id": utilisatrice_id, "nom": "Fatoumata"}
+
+
+def test_inscription_refuse_un_telephone_deja_utilise():
+    client = TestClient(app)
+    corps = {"nom": "Fatoumata", "telephone": "70000000", "code_pin": "1234", "site": "Dioïla"}
+    assert client.post("/inscription", headers=ENTETES, json=corps).status_code == 200
+    r = client.post("/inscription", headers=ENTETES, json={**corps, "nom": "Aïssata"})
+    assert r.status_code == 409
+
+
+def test_inscription_refuse_un_pin_qui_n_a_pas_4_chiffres():
+    client = TestClient(app)
+    r = client.post("/inscription", headers=ENTETES, json={
+        "nom": "Fatoumata", "telephone": "70000000", "code_pin": "12", "site": "Dioïla",
+    })
+    assert r.status_code == 422
+
+
+def test_connexion_refuse_un_mauvais_code_pin():
+    client = TestClient(app)
+    client.post("/inscription", headers=ENTETES, json={
+        "nom": "Fatoumata", "telephone": "70000000", "code_pin": "1234", "site": "Dioïla",
+    })
+    r = client.post("/connexion", headers=ENTETES, json={"telephone": "70000000", "code_pin": "0000"})
+    assert r.status_code == 401
+
+
+def test_inscription_et_connexion_refusent_sans_jeton():
+    client = TestClient(app)
+    assert client.post("/inscription", json={
+        "nom": "Fatoumata", "telephone": "70000000", "code_pin": "1234", "site": "Dioïla",
+    }).status_code == 401
+    assert client.post("/connexion", json={"telephone": "70000000", "code_pin": "1234"}).status_code == 401
+
+
+# --- Profil complet (MODULE 0, onboarding + écran Profil) ---
+
+def _inscrire(client, telephone="70000001"):
+    r = client.post("/inscription", headers=ENTETES, json={
+        "nom": "Fatoumata", "telephone": telephone, "code_pin": "1234", "site": "Dioïla",
+    })
+    return r.json()["utilisatrice_id"]
+
+
+def test_profil_put_get_roundtrip():
+    client = TestClient(app)
+    utilisatrice_id = _inscrire(client)
+
+    r = client.put(f"/profil/{utilisatrice_id}", headers=ENTETES, json={
+        "age": 34, "genre": "Femme", "quartier": "Sirakoro",
+        "nom_entreprise": "Savons Fatoumata", "secteur_activite": "Artisanat",
+        "anciennete_annees": 5,
+        "capital_fcfa": 20000, "chiffre_affaires_mensuel_estime_fcfa": 50000,
+        "charges_mensuelles_texte": "Transport, loyer", "besoin_financement_fcfa": 100000,
+        "consentement_donnees": True, "canal_contact_prefere": "whatsapp",
+    })
+    assert r.status_code == 200
+
+    r = client.get(f"/profil/{utilisatrice_id}", headers=ENTETES)
+    assert r.status_code == 200
+    profil = r.json()
+    assert profil["age"] == 34
+    assert profil["genre"] == "Femme"
+    assert profil["nom_entreprise"] == "Savons Fatoumata"
+    assert profil["secteur_activite"] == "Artisanat"
+    assert profil["capital_fcfa"] == 20000
+    assert profil["consentement_donnees"] is True
+    assert profil["canal_contact_prefere"] == "whatsapp"
+
+
+def test_profil_mise_a_jour_partielle_conserve_les_autres_champs():
+    client = TestClient(app)
+    utilisatrice_id = _inscrire(client)
+
+    client.put(f"/profil/{utilisatrice_id}", headers=ENTETES, json={"age": 28, "genre": "Femme"})
+    r = client.put(f"/profil/{utilisatrice_id}", headers=ENTETES, json={"nom_entreprise": "Couture Awa"})
+    assert r.status_code == 200
+
+    profil = client.get(f"/profil/{utilisatrice_id}", headers=ENTETES).json()
+    assert profil["age"] == 28
+    assert profil["genre"] == "Femme"
+    assert profil["nom_entreprise"] == "Couture Awa"
+
+
+def test_profil_refuse_sans_jeton():
+    client = TestClient(app)
+    utilisatrice_id = _inscrire(client)
+    assert client.put(f"/profil/{utilisatrice_id}", json={"age": 30}).status_code == 401
+    assert client.get(f"/profil/{utilisatrice_id}").status_code == 401
+
+
+def test_articles_ajout_puis_lecture_roundtrip():
+    client = TestClient(app)
+    utilisatrice_id = _inscrire(client)
+
+    r = client.post(f"/profil/{utilisatrice_id}/articles", headers=ENTETES,
+                     json={"articles": ["Riz", "Mil", "Savon"]})
+    assert r.status_code == 200
+    assert r.json() == {"articles": ["Riz", "Mil", "Savon"]}
+
+    r = client.get(f"/profil/{utilisatrice_id}/articles", headers=ENTETES)
+    assert r.status_code == 200
+    assert r.json() == {"articles": ["Riz", "Mil", "Savon"]}
+
+
+def test_articles_ajout_ignore_les_doublons_insensibles_a_la_casse():
+    client = TestClient(app)
+    utilisatrice_id = _inscrire(client)
+
+    client.post(f"/profil/{utilisatrice_id}/articles", headers=ENTETES, json={"articles": ["Riz"]})
+    r = client.post(f"/profil/{utilisatrice_id}/articles", headers=ENTETES, json={"articles": ["riz", "Mil"]})
+
+    assert r.json() == {"articles": ["Riz", "Mil"]}
+
+
+def test_articles_refusent_sans_jeton():
+    client = TestClient(app)
+    utilisatrice_id = _inscrire(client)
+    assert client.post(f"/profil/{utilisatrice_id}/articles", json={"articles": ["Riz"]}).status_code == 401
+    assert client.get(f"/profil/{utilisatrice_id}/articles").status_code == 401

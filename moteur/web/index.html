@@ -25,7 +25,7 @@
      l'appli, le rouge ne fait pas partie de sa charte). */
   #vuePrincipale {
     height: 100%; overflow-y: auto; display: none; flex-direction: column;
-    align-items: center; padding: 20px 20px 32px; gap: 14px; background: #fff;
+    align-items: center; padding: 20px 20px 110px; gap: 14px; background: #fff;
   }
   #vuePrincipale.visible { display: flex; }
   #zoneBouton { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
@@ -43,14 +43,8 @@
   #carteCapital .lien-voir-tout {
     background: none; border: none; color: #e8863a; font-weight: 600; font-size: 13px; padding: 0;
   }
-  #carteCapital .capital-chiffre { font-size: 30px; font-weight: 700; }
+  #carteCapital .capital-chiffre { font-size: 30px; font-weight: 700; margin-bottom: 2px; }
   #carteCapital .capital-chiffre.negatif { color: #e8695a; }
-  #carteCapital .capital-resume {
-    display: flex; gap: 18px; margin-top: 10px; padding-top: 10px;
-    border-top: 1px solid #333; font-size: 14px; font-weight: 600;
-  }
-  #carteCapital .vente { color: #6fcf7d; }
-  #carteCapital .depense { color: #e8695a; }
 
   /* Grille d'actions (equivalent des tuiles "Favorites" de Max it) : memes
      5 choix que le menu vocal/telephonie (voir MENU_NUMERIQUE,
@@ -92,15 +86,97 @@
   #menuNumerique .etiquette small { display: block; color: #888; font-weight: 400; }
   #menuNumerique button:disabled { opacity: 0.4; }
 
-  /* Bouton "Retour au menu" : visible uniquement PENDANT une operation en
-     cours (attente != "menu", voir appliquerAttente), pour ne jamais rester
-     bloquee dans un parcours sans issue autre que la terminer ou enchainer
-     des "non" jusqu'a l'escalade humaine (demande explicite, 2026-11-25).
-     Discret expres (texte gris, pas de fond) : ce n'est pas une action
-     principale, juste une sortie de secours. */
+  /* ---------- En-tete du tableau de bord (logo, salutation, logo ABIC) ---------- */
+  /* Ajoute au-dessus de la carte capital (demande explicite, 2026-11-29, a
+     partir d'un prototype visuel envoye par Mohamed, et du logo ABIC recu
+     le meme jour) : motif en bandes + salutation variable selon l'heure +
+     logo ABIC. Purement decoratif - ne touche a aucune logique de
+     #carteCapital ni #menuNumerique en dessous. */
+  #enteteAccueil {
+    position: relative; height: 150px; overflow: hidden; flex-shrink: 0;
+    margin: -20px -20px 0; width: calc(100% + 40px);
+    /* Planches semi-transparentes par-dessus une photo de marche floutee
+       (choisie apres test A/B, 2026-11-30 - variante B retenue : garde
+       l'identite "planches" tout en apportant un peu de vie). */
+    background: repeating-linear-gradient(90deg, rgba(154,106,63,.6) 0 18px, rgba(125,82,48,.6) 18px 36px), url('entete-fond-flou.jpg') center/cover;
+  }
+  #enteteAccueil::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+  #enteteAccueil .entete-rangee {
+    position: absolute; left: 16px; right: 16px; display: flex;
+    justify-content: space-between; align-items: center;
+  }
+  #enteteAccueil .entete-rangee.haut { top: 14px; }
+  #enteteAccueil .entete-rangee.bas { bottom: 14px; align-items: flex-end; }
+  #enteteAccueil .entete-marque { display: flex; align-items: center; gap: 8px; }
+  #enteteAccueil .entete-marque img { width: 34px; height: 34px; border-radius: 9px; display: block; }
+  #enteteAccueil .entete-nom { color: #fff; font-size: 14px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.15; }
+  #enteteAccueil .entete-sous-titre { color: #fff; font-size: 9.5px; opacity: 0.85; line-height: 1.15; }
+  #enteteAccueil .entete-logo-abic { background: #fff; border-radius: 8px; padding: 4px 7px; height: 26px; display: flex; align-items: center; }
+  #enteteAccueil .entete-logo-abic img { height: 100%; width: auto; display: block; }
+  #enteteAccueil .entete-salutation { color: #fff; font-size: 18px; font-weight: 600; line-height: 1.15; }
+  #enteteAccueil .entete-date { color: #f3e6d2; font-size: 11px; margin-top: 2px; }
+  #enteteAccueil .entete-videos {
+    background: #fff; color: #B8541F; font-weight: 500; font-size: 12px;
+    border-radius: 14px; padding: 4px 10px; white-space: nowrap;
+  }
+  #enteteAccueil .icone-profil {
+    width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.7);
+    background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; padding: 0;
+    overflow: hidden;
+  }
+  /* Remplace l'icone silhouette par la vraie photo de profil une fois
+     choisie (demande explicite, 2026-11-30) - voir appliquerPhotoEntete. */
+  #enteteAccueil .icone-profil img {
+    width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block;
+  }
+
+  /* ---------- Bouton micro : bulle flottante toujours visible ---------- */
+  /* Repositionne #zoneBouton/#bouton (logique de clic/enregistrement
+     totalement inchangee, voir le script plus bas) en bulle flottante fixe
+     au-dessus de tout le reste - meme esprit que le prototype envoye par
+     Mohamed (2026-11-29). */
+  #zoneBouton {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    z-index: 15; width: 68px; height: 68px;
+  }
+  #zoneBouton::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: #b85424; animation: pouls-micro 2.2s infinite;
+  }
+  @keyframes pouls-micro { 0% { transform: scale(1); opacity: .45; } 100% { transform: scale(1.6); opacity: 0; } }
+
+  /* ---------- Fiche d'operation en cours ---------- */
+  /* Regroupe boutonAnnuler + les widgets de saisie (#champSaisie/
+     #choixOuiNon/#choixChamp) + le journal de test (#filEchanges) dans une
+     fiche qui glisse par-dessus l'ecran pendant une operation (attente !=
+     "menu", voir appliquerAttente), au lieu de tout empiler sous le menu
+     numerique comme avant. Le menu redevient visible des que l'operation
+     se termine ou est annulee (voir annulerOperation). */
+  #panneauOperation {
+    position: fixed; inset: 0; z-index: 6; background: #fff;
+    display: flex; flex-direction: column; align-items: center;
+    transform: translateY(100%); transition: transform 0.3s ease;
+    padding-bottom: 100px; box-sizing: border-box;
+  }
+  #panneauOperation.visible { transform: translateY(0); }
+  #panneauOperation .entete-panneau {
+    width: 100%; box-sizing: border-box; padding: 18px 20px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #f0ebe3; flex-shrink: 0;
+  }
+  #panneauOperation .entete-panneau h3 { margin: 0; font-size: 15px; color: #2a2a2a; font-weight: 600; }
+  #panneauOperation .zone-saisie {
+    width: 100%; display: flex; flex-direction: column; align-items: center;
+    gap: 14px; padding: 24px 20px 0;
+  }
+  /* Bouton "Retour au menu" (icone X) : visible uniquement PENDANT une
+     operation en cours (attente != "menu", voir appliquerAttente), pour ne
+     jamais rester bloquee dans un parcours sans issue autre que la
+     terminer ou enchainer des "non" jusqu'a l'escalade humaine (demande
+     explicite, 2026-11-25). */
   #boutonAnnuler {
     display: none; background: none; border: none; color: #888;
-    font-size: 13px; padding: 6px 4px; align-self: flex-start;
+    font-size: 24px; padding: 2px 4px;
   }
   #boutonAnnuler:disabled { opacity: 0.4; }
 
@@ -112,8 +188,12 @@
      certains navigateurs/WebView bloquent l'audio qui demarre sans qu'un
      geste l'ait precede (politique "autoplay"), ce qui pouvait silencieusement
      empecher le message d'accueil de se faire entendre avant ce changement. */
+  /* display:none par defaut (demarre masquee) : la toute premiere vue est
+     maintenant #vueAuth (voir plus bas) tant qu'aucun compte n'est deja
+     enregistre sur cet appareil - commencer()/seDeconnecter() bascule
+     entre les deux par style.display direct, comme avant. */
   #vueAccueil {
-    height: 100%; display: flex; flex-direction: column; align-items: center;
+    height: 100%; display: none; flex-direction: column; align-items: center;
     justify-content: center; gap: 18px; padding: 24px; text-align: center;
     background: linear-gradient(180deg, #161616 0%, #2a1a10 100%);
   }
@@ -124,6 +204,55 @@
     margin-top: 10px; padding: 16px 36px; border-radius: 30px; border: none;
     background: #b85424; color: #fff; font-weight: 600; font-size: 16px;
   }
+  /* Logo ABIC Dioïla (recu le 2026-11-29) : meme idee que le prototype
+     envoye par Mohamed - "Un projet avec" en bas de l'ecran de demarrage. */
+  #vueAccueil .accueil-abic { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #vueAccueil .accueil-abic span { color: #cbb; font-size: 11px; }
+  #vueAccueil .accueil-abic img {
+    width: auto; height: 36px; border-radius: 8px; background: #fff; padding: 4px 8px;
+  }
+  /* Lien discret (gris, souligne) - utilise aussi bien dans #vueAuth
+     ("Compte de test") que #vueAccueil ("Changer de compte") : scope par
+     parent (specificite ID+classe) pour l'emporter sur #vueAccueil button
+     ci-dessus, qui stylerait sinon ce lien comme "Commencer". */
+  #vueAuth .auth-lien, #vueAccueil .auth-lien {
+    margin-top: 14px; background: none; border: none; color: #998;
+    font-size: 12px; text-decoration: underline; padding: 4px; font-weight: 400;
+  }
+
+  /* ---------- Connexion / inscription ---------- */
+  /* Tout premier ecran (demande explicite, 2026-11-30) : volontairement
+     minimaliste - juste nom/telephone/PIN/site a l'inscription, telephone/
+     PIN a la connexion (voir #vueAuth plus bas, et le commentaire sur
+     base_donnees.creer_utilisatrice pour le detail de ce choix). Fond clair
+     (pas le gradient sombre de #vueAccueil) : plus proche d'un formulaire
+     que d'un ecran de bienvenue. */
+  #vueAuth {
+    height: 100%; overflow-y: auto; display: flex; flex-direction: column;
+    align-items: center; padding: 40px 24px 24px; gap: 14px; text-align: center;
+    background: #faf7f2;
+  }
+  .auth-entete img { width: 64px; height: 64px; border-radius: 15px; }
+  .auth-entete h1 { font-size: 19px; margin: 10px 0 0; color: #2a2a2a; }
+  .auth-onglets {
+    display: flex; width: 100%; max-width: 320px; background: #eee6d8;
+    border-radius: 12px; padding: 4px; gap: 4px; margin-top: 10px;
+  }
+  .auth-onglets button {
+    flex: 1; padding: 10px; border: none; border-radius: 9px; background: none;
+    font-weight: 600; font-size: 14px; color: #a39686;
+  }
+  .auth-onglets button.actif { background: #fff; color: #b85424; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .auth-form { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+  .auth-form label { font-size: 12px; color: #777; margin-top: 8px; }
+  .auth-form input {
+    padding: 12px; border: 1px solid #ddd4c4; border-radius: 8px; font-size: 16px; background: #fff;
+  }
+  .auth-form button {
+    margin-top: 14px; padding: 14px; border-radius: 10px; border: none;
+    background: #b85424; color: #fff; font-weight: 600; font-size: 15px;
+  }
+  .auth-erreur { color: #c23b2e; font-size: 13px; min-height: 18px; }
 
   /* MODE TEST : saisie clavier d'un champ precis (quantite/montant/article/
      client), affichee quand attente = "champ:<nom>" (voir agent_vocal.py,
@@ -183,17 +312,15 @@
   #filEchanges .tour { margin-bottom: 10px; }
   #filEchanges strong { color: #b85424; }
 
-  /* Zone invisible, coin haut-gauche : 5 appuis rapides ouvrent le reglage
-     equipe. Remplace l'ancien logo visible (qui ressemblait a un micro). */
-  #zoneReglageSecrete { position: absolute; top: 0; left: 0; width: 72px; height: 72px; }
-
+  /* 68px (pas 120px) : voir le commentaire sur #zoneBouton plus haut - bulle
+     flottante compacte plutot que le gros bouton centre d'origine. */
   #bouton {
-    width: 120px; height: 120px; border-radius: 50%; border: none;
+    position: relative; width: 68px; height: 68px; border-radius: 50%; border: none;
     background: #b85424; display: flex; align-items: center; justify-content: center;
     box-shadow: 0 8px 24px rgba(184,84,36,0.35);
     transition: background-color 0.25s ease, transform 0.15s ease;
   }
-  #bouton svg { width: 48px; height: 48px; }
+  #bouton svg { width: 28px; height: 28px; }
   #bouton.enregistre {
     background: #c23b2e;
     animation: pouls 1.1s ease-in-out infinite;
@@ -225,19 +352,6 @@
   @keyframes tourne { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
   audio { display: none; }
-
-  /* ---------- Vue réglage (staff uniquement, cachée) ---------- */
-  #vueReglage {
-    display: none; position: fixed; inset: 0; z-index: 20; overflow-y: auto; padding: 24px; background: #faf7f2;
-    font-size: 14px; color: #2a2a2a;
-  }
-  #vueReglage.visible { display: block; }
-  #vueReglage h2 { font-size: 16px; }
-  #vueReglage label { display: block; margin: 16px 0 6px; font-size: 13px; color: #666; }
-  #vueReglage input[type=text] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
-  #vueReglage button { margin-top: 16px; padding: 10px 16px; border-radius: 8px; border: none; background: #b85424; color: #fff; font-weight: 600; }
-  #vueReglage .journal { margin-top: 20px; font-size: 12px; color: #555; white-space: pre-wrap; max-height: 40vh; overflow-y: auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
-  #fermerReglage { position: absolute; top: 16px; right: 16px; background: none; border: none; font-size: 20px; }
 
   /* ---------- Vue bilan (résumé/dashboard - demande explicite, "une partie
      bilan/résumé" en plus du flux vocal) ---------- */
@@ -280,25 +394,204 @@
   #vueFiches .carte button:disabled { opacity: 0.4; }
   #vueFiches .carte p { font-size: 12px; color: #888; margin: 0 0 10px; }
   #fermerFiches { position: absolute; top: 16px; right: 16px; background: none; border: none; font-size: 22px; }
+
+  /* ---------- Vue profil ---------- */
+  /* Champs du document MODULE 0 (transmis par Mohamed, 2026-11-30) : vrai
+     back-end (voir PUT/GET /profil/{id}, api.py) - remplace l'ancienne
+     version local-only (localStorage) qui attendait cette liste. Meme
+     structure que #vueBilan/#vueFiches (plein ecran, fermeture en croix). */
+  #vueProfil {
+    display: none; position: fixed; inset: 0; z-index: 20; overflow-y: auto; padding: 24px 20px; background: #faf7f2;
+  }
+  #vueProfil.visible { display: block; }
+  #vueProfil h2 { font-size: 15px; color: #666; font-weight: 500; margin: 0 0 16px; }
+  #fermerProfil { position: absolute; top: 16px; right: 16px; background: none; border: none; font-size: 22px; }
+  #vueProfil .profil-photo-zone { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 8px; }
+  /* Photo tapotable directement (demande explicite, 2026-11-30) : plus de
+     bouton texte separe pour "changer la photo" - le cercle lui-meme est le
+     bouton. "Supprimer la photo" (#profilSupprimerPhoto) ne s'affiche que
+     si une photo a ete choisie (voir basculerBoutonSupprimer). */
+  #vueProfil .profil-photo-bouton {
+    width: 96px; height: 96px; border-radius: 50%; padding: 0; border: none; background: none; overflow: hidden;
+    box-shadow: 0 0 0 3px #fff, 0 1px 4px rgba(0,0,0,0.15);
+  }
+  #vueProfil .profil-photo-bouton img {
+    width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #eee6d8; display: block;
+  }
+  #vueProfil .profil-lien-suppr { background: none; border: none; color: #c23b2e; font-weight: 600; font-size: 12px; padding: 4px; }
+  /* Nom affiche en-dessous de la photo, avec un crayon pour basculer en
+     edition (demande explicite, 2026-11-30) - remplace les deux champs
+     Nom/Prenom toujours visibles d'avant. */
+  #vueProfil .profil-nom-affichage {
+    display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 20px;
+  }
+  #vueProfil .profil-nom-affichage span { font-size: 17px; font-weight: 600; color: #2a2a2a; }
+  #vueProfil .profil-nom-affichage button { background: none; border: none; padding: 4px; display: flex; }
+  #vueProfil .profil-nom-edition { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+  #vueProfil .profil-nom-edition input {
+    padding: 12px; border: 1px solid #ddd4c4; border-radius: 8px; font-size: 15px; background: #fff;
+  }
+  #vueProfil .profil-nom-edition button {
+    margin-top: 2px; padding: 10px; border-radius: 8px; border: none;
+    background: #b85424; color: #fff; font-weight: 600; font-size: 14px;
+  }
+  /* Partagee entre #vueProfil et #vueOnboarding (memes champs, voir le
+     document MODULE 0) - pas scopee a #vueProfil seul. */
+  .profil-champ { margin-bottom: 14px; }
+  .profil-champ label { display: block; font-size: 12px; color: #777; margin-bottom: 6px; }
+  .profil-champ input, .profil-champ select {
+    width: 100%; padding: 12px; border: 1px solid #ddd4c4; border-radius: 8px; font-size: 15px; background: #fff;
+    box-sizing: border-box;
+  }
+  /* Liste d'articles vendus (demande explicite de Mohamed, 2026-11-30 :
+     "elle doit definir exactement tout ce qui vend", pre-requis a la
+     gestion du stock) - meme principe partage que .profil-champ, reutilise
+     dans #vueOnboarding ET #vueProfil (voir ajouterArticle/rendreArticles). */
+  .articles-ajout { display: flex; gap: 8px; }
+  .articles-ajout input { flex: 1; }
+  .articles-ajout button {
+    flex-shrink: 0; padding: 0 16px; border-radius: 8px; border: none;
+    background: #b85424; color: #fff; font-weight: 600; font-size: 14px;
+  }
+  .articles-liste { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .article-puce {
+    display: flex; align-items: center; gap: 6px; background: #f2e9dc;
+    border-radius: 999px; padding: 6px 6px 6px 14px; font-size: 14px; color: #2a2a2a;
+  }
+  .article-puce button {
+    width: 20px; height: 20px; border-radius: 50%; border: none; background: none;
+    color: #c23b2e; font-weight: 700; font-size: 15px; line-height: 1; padding: 0;
+  }
+  #vueProfil button.profil-enregistrer {
+    width: 100%; margin-top: 10px; padding: 14px; border-radius: 10px; border: none;
+    background: #b85424; color: #fff; font-weight: 600; font-size: 15px;
+  }
+  #profilMessage { text-align: center; font-size: 13px; color: #2f7a3a; min-height: 18px; margin-top: 10px; }
+  .profil-souspartie {
+    font-size: 12px; color: #b85424; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    margin: 22px 0 10px; padding-top: 10px; border-top: 1px solid #eee2d2;
+  }
+  .profil-souspartie:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+  .profil-consentement {
+    display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: #555; line-height: 1.4;
+    margin: 6px 0 18px;
+  }
+  .profil-consentement input { margin-top: 2px; flex-shrink: 0; }
+
+  /* ---------- Assistant d'onboarding (MODULE 0, juste apres l'inscription) --
+     meme idiome plein-ecran que #vueProfil, propose une seule fois (voir
+     envoyerInscription()) ; chaque etape a un bouton "Passer" sauf la
+     derniere (consentement, seul champ "Obligatoire" avec Nom/Prenom). */
+  #vueOnboarding {
+    display: none; position: fixed; inset: 0; z-index: 25; overflow-y: auto; padding: 24px 20px; background: #faf7f2;
+  }
+  #vueOnboarding.visible { display: block; }
+  .onboarding-etape-titre { text-align: center; font-size: 12px; color: #999; margin-bottom: 18px; }
+  .onboarding-etape h2 { font-size: 17px; color: #2a2a2a; margin: 0 0 18px; text-align: center; }
+  .onboarding-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+  #onboardingSuivant {
+    flex: 1; padding: 14px; border-radius: 10px; border: none;
+    background: #b85424; color: #fff; font-weight: 600; font-size: 15px;
+  }
+  #onboardingSuivant:disabled { background: #d8c3ae; }
+  #onboardingPasser { padding: 14px 12px; }
 </style>
 </head>
 <body>
 
-<!-- En dehors de #vuePrincipale (qui reste cachee tant que "Commencer" n'a
-     pas ete tape) pour rester accessible des le tout premier ecran -
-     c'est ici qu'on configure jeton/serveur avant de pouvoir demarrer. -->
-<div id="zoneReglageSecrete" onclick="gererTapLogo()"></div>
+<!-- Connexion/inscription (voir le commentaire sur #vueAuth dans <style>) :
+     tout premier ecran vu si aucun compte n'est deja enregistre sur cet
+     appareil (localStorage). -->
+<div id="vueAuth">
+  <div class="auth-entete">
+    <img src="icon-192.png" alt="">
+    <h1>N'GONI NANA</h1>
+  </div>
+
+  <div class="auth-onglets">
+    <button id="ongletConnexion" class="actif" onclick="basculerAuth('connexion')">Connexion</button>
+    <button id="ongletInscription" onclick="basculerAuth('inscription')">Inscription</button>
+  </div>
+
+  <div id="formConnexion" class="auth-form">
+    <label>Téléphone</label>
+    <input id="connexionTelephone" type="tel" inputmode="numeric" placeholder="Ex. 70 00 00 00">
+    <label>Code PIN (4 chiffres)</label>
+    <input id="connexionPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+    <button onclick="envoyerConnexion()">Se connecter</button>
+  </div>
+
+  <div id="formInscription" class="auth-form" style="display: none;">
+    <label>Nom</label>
+    <input id="inscriptionNom" type="text" placeholder="Ton nom">
+    <label>Téléphone</label>
+    <input id="inscriptionTelephone" type="tel" inputmode="numeric" placeholder="Ex. 70 00 00 00">
+    <label>Code PIN (4 chiffres) - à retenir</label>
+    <input id="inscriptionPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+    <label>Site</label>
+    <input id="inscriptionSite" type="text" placeholder="Ex. Dioïla">
+    <button onclick="envoyerInscription()">Créer mon compte</button>
+  </div>
+
+  <div id="authErreur" class="auth-erreur"></div>
+
+  <!-- Reprend l'ancien chemin /demo/bootstrap (voir api.py) : garde a
+       l'equipe un moyen rapide de tester sans creer un vrai compte a
+       chaque fois. -->
+  <button class="auth-lien" onclick="utiliserCompteTest()">Compte de test (équipe)</button>
+</div>
 
 <!-- Ecran d'accueil (voir le commentaire sur #vueAccueil dans <style>) :
-     premier ecran vu, avant le tableau de bord/menu numerique. -->
+     affiche une fois connectee/inscrite, avant le tableau de bord/menu
+     numerique. -->
 <div id="vueAccueil">
   <img src="icon-192.png" alt="">
   <h1>N'GONI NANA</h1>
   <p>Assistant comptable vocal en bambara</p>
   <button onclick="commencer()">Commencer</button>
+  <!-- Voir le commentaire sur .accueil-abic dans <style>. -->
+  <div class="accueil-abic">
+    <span>Un projet avec</span>
+    <img src="abic-logo.png" alt="ABIC Dioïla">
+  </div>
+  <button class="auth-lien" onclick="seDeconnecter()">Changer de compte</button>
 </div>
 
 <div id="vuePrincipale">
+  <!-- En-tete decoratif (logo, salutation, logo ABIC) - voir le commentaire
+       sur #enteteAccueil dans <style>. -->
+  <div id="enteteAccueil">
+    <div class="entete-rangee haut">
+      <div class="entete-marque">
+        <img src="icon-192.png" alt="">
+        <div>
+          <div class="entete-nom">N'GONI NANA</div>
+          <div class="entete-sous-titre">Assistant vocal bambara</div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <!-- Voir le commentaire sur #vueProfil dans <style> : champs choisis
+             par Mohamed (2026-11-30) pour le design, a envoyer a l'equipe -
+             la vraie liste (et le back-end derriere) viendront une fois que
+             Fadima aura confirme/complete ces champs. -->
+        <button id="boutonProfilEntete" class="icone-profil" onclick="ouvrirProfil()" aria-label="Profil">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        </button>
+        <div class="entete-logo-abic"><img src="abic-logo.png" alt="ABIC Dioïla"></div>
+      </div>
+    </div>
+    <div class="entete-rangee bas">
+      <div>
+        <div class="entete-salutation" id="entheteSalutation">—</div>
+        <div class="entete-date" id="entheteDate"></div>
+      </div>
+      <!-- Pas encore cablee (demande explicite, 2026-11-29 : "ajoute quand
+           meme meme si en cliquant on va rien voir", a brancher plus tard
+           sur de vraies videos de formation). -->
+      <span class="entete-videos">Vidéos ▶</span>
+    </div>
+  </div>
+
   <!-- Carte de solde (equivalent "Main USD/LRD" de Max it) : capital + resume
        ventes/depenses, toujours visible en ouvrant l'appli. Detail complet
        (dettes, stock, transactions) via "Bɛɛ" -> ouvrirBilan() (#vueBilan). -->
@@ -312,14 +605,7 @@
       <button class="lien-voir-tout" onclick="ouvrirFiches()">Fiches &#8594;</button>
     </div>
     <div class="capital-chiffre" id="carteCapitalChiffre">—</div>
-    <div class="capital-resume">
-      <span class="vente" id="carteVentes">+0</span>
-      <span class="depense" id="carteDepenses">-0</span>
-    </div>
   </div>
-
-  <!-- Voir le commentaire sur #boutonAnnuler dans <style>. -->
-  <button id="boutonAnnuler" disabled onclick="annulerOperation()">&#8592; Retour au menu</button>
 
   <!-- MODE TEST (menu numerique) : voir le commentaire sur #menuNumerique dans <style>.
        Memes 12 choix que le menu vocal (MENU_NUMERIQUE, dictionnaire_mots_cles.py).
@@ -358,28 +644,28 @@
     <div class="entete-groupe">Crédit client &amp; fournisseur</div>
     <div class="groupe-menu">
       <button disabled data-chiffre="4" onclick="envoyerChoixMenu(4)">
-        <span class="icone-badge" style="background:#2f6fed; color:#2f6fed;">
+        <span class="icone-badge" style="background:#e8863a; color:#e8863a;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
           <span class="chip-chiffre">4</span>
         </span>
         <span class="etiquette">Fereli-djouroula<small>vente à crédit</small></span>
       </button>
       <button disabled data-chiffre="5" onclick="envoyerChoixMenu(5)">
-        <span class="icone-badge" style="background:#2f6fed; color:#2f6fed;">
+        <span class="icone-badge" style="background:#e8863a; color:#e8863a;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
           <span class="chip-chiffre">5</span>
         </span>
         <span class="etiquette">Sani-djouroula<small>achat à crédit</small></span>
       </button>
       <button disabled data-chiffre="6" onclick="envoyerChoixMenu(6)">
-        <span class="icone-badge" style="background:#c23b2e; color:#c23b2e;">
+        <span class="icone-badge" style="background:#e8863a; color:#e8863a;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
           <span class="chip-chiffre">6</span>
         </span>
         <span class="etiquette">Djourousarata-hake<small>dette fournisseur</small></span>
       </button>
       <button disabled data-chiffre="7" onclick="envoyerChoixMenu(7)">
-        <span class="icone-badge" style="background:#c23b2e; color:#c23b2e;">
+        <span class="icone-badge" style="background:#e8863a; color:#e8863a;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
           <span class="chip-chiffre">7</span>
         </span>
@@ -390,14 +676,14 @@
     <div class="entete-groupe">Stock</div>
     <div class="groupe-menu">
       <button disabled data-chiffre="8" onclick="envoyerChoixMenu(8)">
-        <span class="icone-badge" style="background:#4f8f5a; color:#4f8f5a;">
+        <span class="icone-badge" style="background:#e8863a; color:#e8863a;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
           <span class="chip-chiffre">8</span>
         </span>
         <span class="etiquette">Minaw<small>stock, article</small></span>
       </button>
       <button disabled data-chiffre="9" onclick="envoyerChoixMenu(9)">
-        <span class="icone-badge" style="background:#4f8f5a; color:#4f8f5a;">
+        <span class="icone-badge" style="background:#e8863a; color:#e8863a;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
           <span class="chip-chiffre">9</span>
         </span>
@@ -410,21 +696,21 @@
     <div class="entete-groupe">SFD / microfinance</div>
     <div class="groupe-menu">
       <button disabled data-chiffre="10" onclick="envoyerChoixMenu(10)">
-        <span class="icone-badge" style="background:#7c5cbf; color:#7c5cbf;">
+        <span class="icone-badge" style="background:#e8863a; color:#e8863a;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V10"></path><path d="M19 21V10"></path><path d="M9 21V10"></path><path d="M15 21V10"></path><path d="M2 10l10-6 10 6"></path></svg>
           <span class="chip-chiffre">10</span>
         </span>
         <span class="etiquette">Warimarasow-djourou<small>crédit SFD</small></span>
       </button>
       <button disabled data-chiffre="11" onclick="envoyerChoixMenu(11)">
-        <span class="icone-badge" style="background:#7c5cbf; color:#7c5cbf;">
+        <span class="icone-badge" style="background:#e8863a; color:#e8863a;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
           <span class="chip-chiffre">11</span>
         </span>
         <span class="etiquette">Warimarasow-djourousarata-hake<small>échéance SFD</small></span>
       </button>
       <button disabled data-chiffre="12" onclick="envoyerChoixMenu(12)">
-        <span class="icone-badge" style="background:#7c5cbf; color:#7c5cbf;">
+        <span class="icone-badge" style="background:#e8863a; color:#e8863a;">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
           <span class="chip-chiffre">12</span>
         </span>
@@ -443,24 +729,37 @@
     </button>
   </div>
 
-  <!-- MODE TEST : saisie clavier d'un champ precis (voir #champSaisie dans <style>). -->
-  <div id="champSaisie">
-    <input id="champSaisieEntree" type="text">
-    <button disabled onclick="envoyerChampSaisi()">Valider</button>
+  <!-- Fiche d'operation en cours : voir le commentaire sur #panneauOperation
+       dans <style>. Regroupe boutonAnnuler + les widgets de saisie + le
+       journal de test, caches/affiches ensemble par appliquerAttente. -->
+  <div id="panneauOperation">
+    <div class="entete-panneau">
+      <h3>Opération en cours</h3>
+      <!-- Voir le commentaire sur #boutonAnnuler dans <style>. -->
+      <button id="boutonAnnuler" disabled onclick="annulerOperation()">&#10005;</button>
+    </div>
+
+    <div class="zone-saisie">
+      <!-- MODE TEST : saisie clavier d'un champ precis (voir #champSaisie dans <style>). -->
+      <div id="champSaisie">
+        <input id="champSaisieEntree" type="text">
+        <button disabled onclick="envoyerChampSaisi()">Valider</button>
+      </div>
+
+      <!-- MODE TEST : choix oui/non (voir #choixOuiNon dans <style>). -->
+      <div id="choixOuiNon">
+        <button class="oui" disabled onclick="envoyerOuiNon(true)">&#10003;</button>
+        <button class="non" disabled onclick="envoyerOuiNon(false)">&#10007;</button>
+      </div>
+
+      <!-- MODE TEST : choix du champ a corriger (voir #choixChamp dans <style>,
+           rempli dynamiquement par appliquerAttente). -->
+      <div id="choixChamp"></div>
+    </div>
+
+    <!-- MODE TEST : voir le commentaire sur #filEchanges dans <style>. -->
+    <div id="filEchanges"></div>
   </div>
-
-  <!-- MODE TEST : choix oui/non (voir #choixOuiNon dans <style>). -->
-  <div id="choixOuiNon">
-    <button class="oui" disabled onclick="envoyerOuiNon(true)">&#10003;</button>
-    <button class="non" disabled onclick="envoyerOuiNon(false)">&#10007;</button>
-  </div>
-
-  <!-- MODE TEST : choix du champ a corriger (voir #choixChamp dans <style>,
-       rempli dynamiquement par appliquerAttente). -->
-  <div id="choixChamp"></div>
-
-  <!-- MODE TEST : voir le commentaire sur #filEchanges dans <style>. -->
-  <div id="filEchanges"></div>
 </div>
 
 <div id="vueBilan">
@@ -526,42 +825,275 @@
   </div>
 </div>
 
-<div id="vueReglage">
-  <button id="fermerReglage" onclick="fermerReglage()">×</button>
-  <h2>Reglage (equipe)</h2>
-  <label>Adresse du serveur (vide = meme serveur que cette page ; ex: https://192.168.1.50:8099 pour l'appli mobile)</label>
-  <input type="text" id="champServeur">
-  <label>Jeton API (API_TOKEN du serveur)</label>
-  <input type="text" id="champJeton">
-  <button onclick="enregistrerJeton()">Enregistrer et demarrer</button>
-  <div class="journal" id="journalDebug"></div>
+<!-- Voir le commentaire sur #vueProfil dans <style>. -->
+<div id="vueProfil">
+  <button id="fermerProfil" onclick="fermerProfilVue()">×</button>
+  <h2>Profil</h2>
+
+  <div class="profil-photo-zone">
+    <!-- Tape directement sur la photo pour la changer (demande explicite,
+         2026-11-30) : ouvre le selecteur natif, qui propose deja
+         appareil photo ET galerie - voir le commentaire sur
+         .profil-photo-bouton dans <style>. -->
+    <button class="profil-photo-bouton" onclick="document.getElementById('profilPhotoFichier').click()" aria-label="Changer la photo">
+      <img id="profilPhoto" src="" alt="Photo de profil">
+    </button>
+    <input type="file" id="profilPhotoFichier" accept="image/*" style="display: none;" onchange="onPhotoChoisie(event)">
+    <!-- Affiche seulement si une photo a deja ete choisie (voir
+         basculerBoutonSupprimer) : "laisser la photo dans le coin vide"
+         une fois supprimee, pas de bouton inutile quand il n'y a rien a
+         supprimer. -->
+    <button id="profilSupprimerPhoto" class="profil-lien-suppr" style="display: none;" onclick="supprimerPhoto()">Supprimer la photo</button>
+  </div>
+
+  <!-- Nom affiche + crayon (demande explicite, 2026-11-30) : tape le
+       crayon pour basculer vers les 2 champs d'edition juste en dessous. -->
+  <div class="profil-nom-affichage" id="profilNomAffichage">
+    <span id="profilNomTexte">Ajouter ton nom</span>
+    <button onclick="basculerEditionNom(true)" aria-label="Modifier le nom">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b85424" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+    </button>
+  </div>
+  <div class="profil-nom-edition" id="profilNomEdition" style="display: none;">
+    <input type="text" id="profilNom" placeholder="Nom">
+    <input type="text" id="profilPrenom" placeholder="Prénom">
+    <button onclick="enregistrerNom()">✓ Enregistrer le nom</button>
+  </div>
+
+  <!-- Champs MODULE 0 (document transmis par Mohamed, 2026-11-30) - voir
+       aussi #vueOnboarding, propose une seule fois juste apres l'inscription ;
+       ici, on peut tout revoir/completer plus tard. -->
+  <h3 class="profil-souspartie">Identité</h3>
+  <div class="profil-champ">
+    <label>Âge</label>
+    <input type="number" inputmode="numeric" id="profilAge" placeholder="Ex. 34">
+  </div>
+  <div class="profil-champ">
+    <label>Genre</label>
+    <input type="text" id="profilGenre" placeholder="Ex. Femme">
+  </div>
+  <div class="profil-champ">
+    <label>Village / Quartier</label>
+    <input type="text" id="profilQuartier" placeholder="Ex. Sirakoro">
+  </div>
+
+  <h3 class="profil-souspartie">Langue et activité</h3>
+  <div class="profil-champ">
+    <label>Langue préférée</label>
+    <select id="profilLangue">
+      <option value="bambara">Bambara</option>
+      <option value="francais">Français</option>
+    </select>
+  </div>
+  <div class="profil-champ">
+    <label>Nom de l'entreprise</label>
+    <input type="text" id="profilNomEntreprise" placeholder="Ex. Savons Fatoumata">
+  </div>
+  <div class="profil-champ">
+    <label>Secteur d'activité</label>
+    <select id="profilSecteur" onchange="basculerSecteurAutre()">
+      <option value="">Choisir...</option>
+      <option value="Agriculture">Agriculture</option>
+      <option value="Élevage">Élevage</option>
+      <option value="Transformation agroalimentaire">Transformation agroalimentaire</option>
+      <option value="Petit commerce">Petit commerce</option>
+      <option value="Artisanat">Artisanat</option>
+      <option value="Service">Service</option>
+      <option value="Autre">Autre</option>
+    </select>
+  </div>
+  <div class="profil-champ" id="profilSecteurAutreZone" style="display: none;">
+    <label>Préciser le secteur</label>
+    <input type="text" id="profilSecteurAutre" placeholder="Préciser">
+  </div>
+  <div class="profil-champ">
+    <label>Articles vendus</label>
+    <div class="articles-ajout">
+      <input type="text" id="profilArticleChamp" placeholder="Ex. Riz"
+             onkeydown="if(event.key==='Enter'){event.preventDefault(); ajouterArticle('profil');}">
+      <button type="button" onclick="ajouterArticle('profil')">+ Ajouter</button>
+    </div>
+    <div class="articles-liste" id="profilArticlesListe"></div>
+  </div>
+  <div class="profil-champ">
+    <label>Nombre d'années dans l'activité</label>
+    <input type="number" inputmode="numeric" id="profilAnnees" placeholder="Ex. 5">
+  </div>
+
+  <h3 class="profil-souspartie">Finances de base</h3>
+  <div class="profil-champ">
+    <label>Capital de départ estimé (FCFA)</label>
+    <input type="number" inputmode="numeric" id="profilCapital" placeholder="Ex. 20000">
+  </div>
+  <div class="profil-champ">
+    <label>Chiffre d'affaires mensuel estimé (FCFA)</label>
+    <input type="number" inputmode="numeric" id="profilChiffreAffaires" placeholder="Ex. 50000">
+  </div>
+  <div class="profil-champ">
+    <label>Principales charges mensuelles</label>
+    <input type="text" id="profilCharges" placeholder="Ex. Transport, loyer">
+  </div>
+  <div class="profil-champ">
+    <label>Besoin de financement actuel (FCFA)</label>
+    <input type="number" inputmode="numeric" id="profilBesoinFinancement" placeholder="Ex. 100000">
+  </div>
+
+  <h3 class="profil-souspartie">Contact et consentement</h3>
+  <div class="profil-champ">
+    <label>Canal de contact préféré</label>
+    <select id="profilCanal">
+      <option value="">Choisir...</option>
+      <option value="whatsapp">WhatsApp</option>
+      <option value="sms">SMS</option>
+      <option value="vocal">Appel vocal</option>
+    </select>
+  </div>
+  <!-- Texte en francais pour l'instant (voir le commentaire sur
+       Utilisatrice.consentement_donnees, base_donnees.py) : une traduction
+       bambara fiable d'un texte a portee ethique/legale reste a valider par
+       l'equipe. -->
+  <label class="profil-consentement">
+    <input type="checkbox" id="profilConsentement">
+    Vos données sont sécurisées et ne seront jamais vendues. Elles servent uniquement à créer votre profil et à vous aider à accéder au crédit. Acceptez-vous ?
+  </label>
+
+  <button class="profil-enregistrer" onclick="enregistrerProfil()">Enregistrer</button>
+  <div id="profilMessage"></div>
+</div>
+
+<!-- Assistant propose une seule fois, juste apres une INSCRIPTION reussie
+     (pas apres une connexion ni "Compte de test") - voir envoyerInscription()
+     et le commentaire sur #vueOnboarding dans <style>. Champs du document
+     MODULE 0, tous "passables" sauf le consentement (etape 4), deja couverts
+     par #vueProfil pour une modification ulterieure. -->
+<div id="vueOnboarding">
+  <div class="onboarding-etape-titre">Étape <span id="onboardingNumero">1</span>/4</div>
+
+  <div id="onboardingEtape1" class="onboarding-etape">
+    <h2>Un peu plus sur toi</h2>
+    <div class="profil-champ">
+      <label>Âge</label>
+      <input type="number" inputmode="numeric" id="onboardingAge" placeholder="Ex. 34">
+    </div>
+    <div class="profil-champ">
+      <label>Genre</label>
+      <input type="text" id="onboardingGenre" value="Femme">
+    </div>
+    <div class="profil-champ">
+      <label>Village / Quartier</label>
+      <input type="text" id="onboardingQuartier" placeholder="Ex. Sirakoro">
+    </div>
+  </div>
+
+  <div id="onboardingEtape2" class="onboarding-etape" style="display: none;">
+    <h2>Ta langue et ton activité</h2>
+    <div class="profil-champ">
+      <label>Langue préférée</label>
+      <select id="onboardingLangue">
+        <option value="bambara">Bambara</option>
+        <option value="francais">Français</option>
+      </select>
+    </div>
+    <div class="profil-champ">
+      <label>Nom de l'entreprise</label>
+      <input type="text" id="onboardingNomEntreprise" placeholder="Ex. Savons Fatoumata">
+    </div>
+    <div class="profil-champ">
+      <label>Secteur d'activité</label>
+      <select id="onboardingSecteur" onchange="basculerSecteurAutreOnboarding()">
+        <option value="">Choisir...</option>
+        <option value="Agriculture">Agriculture</option>
+        <option value="Élevage">Élevage</option>
+        <option value="Transformation agroalimentaire">Transformation agroalimentaire</option>
+        <option value="Petit commerce">Petit commerce</option>
+        <option value="Artisanat">Artisanat</option>
+        <option value="Service">Service</option>
+        <option value="Autre">Autre</option>
+      </select>
+    </div>
+    <div class="profil-champ" id="onboardingSecteurAutreZone" style="display: none;">
+      <label>Préciser le secteur</label>
+      <input type="text" id="onboardingSecteurAutre" placeholder="Préciser">
+    </div>
+    <div class="profil-champ">
+      <label>Articles vendus</label>
+      <div class="articles-ajout">
+        <input type="text" id="onboardingArticleChamp" placeholder="Ex. Riz"
+               onkeydown="if(event.key==='Enter'){event.preventDefault(); ajouterArticle('onboarding');}">
+        <button type="button" onclick="ajouterArticle('onboarding')">+ Ajouter</button>
+      </div>
+      <div class="articles-liste" id="onboardingArticlesListe"></div>
+    </div>
+    <div class="profil-champ">
+      <label>Nombre d'années dans l'activité</label>
+      <input type="number" inputmode="numeric" id="onboardingAnnees" placeholder="Ex. 5">
+    </div>
+  </div>
+
+  <div id="onboardingEtape3" class="onboarding-etape" style="display: none;">
+    <h2>Tes finances de base</h2>
+    <div class="profil-champ">
+      <label>Capital de départ estimé (FCFA)</label>
+      <input type="number" inputmode="numeric" id="onboardingCapital" placeholder="Ex. 20000">
+    </div>
+    <div class="profil-champ">
+      <label>Chiffre d'affaires mensuel estimé (FCFA)</label>
+      <input type="number" inputmode="numeric" id="onboardingChiffreAffaires" placeholder="Ex. 50000">
+    </div>
+    <div class="profil-champ">
+      <label>Principales charges mensuelles</label>
+      <input type="text" id="onboardingCharges" placeholder="Ex. Transport, loyer">
+    </div>
+    <div class="profil-champ">
+      <label>Besoin de financement actuel (FCFA)</label>
+      <input type="number" inputmode="numeric" id="onboardingBesoinFinancement" placeholder="Ex. 100000">
+    </div>
+  </div>
+
+  <div id="onboardingEtape4" class="onboarding-etape" style="display: none;">
+    <h2>Dernière étape</h2>
+    <div class="profil-champ">
+      <label>Canal de contact préféré</label>
+      <select id="onboardingCanal">
+        <option value="">Choisir...</option>
+        <option value="whatsapp">WhatsApp</option>
+        <option value="sms">SMS</option>
+        <option value="vocal">Appel vocal</option>
+      </select>
+    </div>
+    <label class="profil-consentement">
+      <input type="checkbox" id="onboardingConsentement" onchange="actualiserBoutonOnboarding()">
+      Vos données sont sécurisées et ne seront jamais vendues. Elles servent uniquement à créer votre profil et à vous aider à accéder au crédit. Acceptez-vous ?
+    </label>
+  </div>
+
+  <div class="onboarding-actions">
+    <button id="onboardingPasser" class="auth-lien" onclick="passerEtapeOnboarding()">Passer</button>
+    <button id="onboardingSuivant" onclick="etapeSuivanteOnboarding()">Suivant</button>
+  </div>
 </div>
 
 <audio id="lecteur"></audio>
 
-<!-- Fourni par le serveur (voir api.py, /web/config.js) : window.NGONI_JETON.
-     Evite d'avoir a taper le jeton a la main sur chaque appareil (geste
-     cache 5 appuis en secours seulement, si ce script ne charge pas). -->
-<script src="config.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-// Priorite : un jeton saisi a la main (reglage equipe, pour pointer vers un
-// autre serveur par ex.) > celui fourni automatiquement par ce serveur
-// (config.js) > vide (jamais atteint en usage normal).
-let jeton = localStorage.getItem("ngoni_jeton") || window.NGONI_JETON || "";
-// Vide quand la page est servie PAR le serveur (PWA navigateur, chemins
-// relatifs valides). Non vide dans l'appli mobile (Capacitor) : la page y est
-// embarquee localement, donc "/session" seul ne pointerait nulle part - il
-// faut l'origine complete du serveur distant.
-let serveur = localStorage.getItem("ngoni_serveur") || window.NGONI_SERVEUR || "";
+// Integres en dur (plus de reglage equipe/geste cache : voir git history si
+// besoin de pointer un jour vers un autre serveur pour du test).
+const jeton = "f1c5b503e6504fab925472d88ecd5dcd6a9f790cf4af6732";
+// Origine complete necessaire : la page est embarquee localement dans
+// l'appli mobile (Capacitor), donc "/session" seul ne pointerait nulle part.
+const serveur = "https://ngoninana.abic-dioila.com";
+// Compte reel (connexion/inscription, voir #vueAuth) : utilisatriceId et
+// nomUtilisatrice sont restaures depuis localStorage au chargement (voir
+// plus bas) pour ne pas redemander les identifiants a chaque ouverture de
+// l'appli sur le meme telephone.
 let utilisatriceId = null;
+let nomUtilisatrice = "";
 let sessionId = null;
 let media = null, enregistreur = null, morceaux = [];
-let compteurTapLogo = 0, minuteurTapLogo = null;
 
 function journal(texte) {
-  const j = $("journalDebug");
-  j.textContent = `[${new Date().toLocaleTimeString()}] ${texte}\n` + j.textContent;
+  console.log(`[${new Date().toLocaleTimeString()}] ${texte}`);
 }
 
 // MODE TEST : voir le commentaire sur #filEchanges dans <style>. A retirer
@@ -604,30 +1136,6 @@ async function signalerErreur(texteJournal) {
     await new Promise((r) => { lecteur.onended = r; lecteur.play().catch(r); });
   } catch (e) { /* lecture best-effort : l'etat visuel suffit si le son echoue aussi */ }
   etatBouton("");
-}
-
-// 5 appuis rapides dans le coin haut-gauche (zone invisible) = ouvrir le
-// reglage (geste reserve a l'equipe, improbable pour une utilisatrice qui ne
-// cherche pas a l'activer).
-function gererTapLogo() {
-  compteurTapLogo++;
-  clearTimeout(minuteurTapLogo);
-  minuteurTapLogo = setTimeout(() => { compteurTapLogo = 0; }, 1500);
-  if (compteurTapLogo >= 5) {
-    compteurTapLogo = 0;
-    $("champJeton").value = jeton;
-    $("champServeur").value = serveur;
-    $("vueReglage").classList.add("visible");
-  }
-}
-function fermerReglage() { $("vueReglage").classList.remove("visible"); }
-function enregistrerJeton() {
-  jeton = $("champJeton").value.trim();
-  serveur = $("champServeur").value.trim().replace(/\/$/, "");
-  localStorage.setItem("ngoni_jeton", jeton);
-  localStorage.setItem("ngoni_serveur", serveur);
-  fermerReglage();
-  demarrer();
 }
 
 // Marge large : un /call_audio reel enchaine conversion ffmpeg + ASR + TTS
@@ -710,9 +1218,12 @@ function appliquerAttente(attente) {
   $("champSaisie").style.display = "none";
   $("choixOuiNon").style.display = "none";
   $("choixChamp").style.display = "none";
-  // Voir le commentaire sur #boutonAnnuler dans <style> : visible pour
-  // toute attente autre que "menu" (operation en cours).
-  $("boutonAnnuler").style.display = (attente && attente !== "menu") ? "block" : "none";
+  // Voir le commentaire sur #boutonAnnuler et #panneauOperation dans
+  // <style> : tous deux visibles pour toute attente autre que "menu"
+  // (operation en cours).
+  const enCours = Boolean(attente && attente !== "menu");
+  $("boutonAnnuler").style.display = enCours ? "block" : "none";
+  $("panneauOperation").classList.toggle("visible", enCours);
 
   if (!attente || attente === "menu") {
     $("menuNumerique").style.display = "flex";
@@ -743,7 +1254,8 @@ function appliquerAttente(attente) {
     conteneur.style.display = "flex";
     return;
   }
-  // "confirmation_champ:...", "confirmation", "continuer" : oui/non.
+  // "confirmation_champ:...", "confirmation_article:...", "confirmation",
+  // "continuer" : oui/non.
   $("choixOuiNon").style.display = "flex";
 }
 
@@ -757,16 +1269,18 @@ async function rafraichirCarteCapital() {
     const bilan = await appelApi(`/bilan/${utilisatriceId}`, { methode: "GET" });
     $("carteCapitalChiffre").textContent = bilan.capital.toLocaleString("fr-FR") + " FCFA";
     $("carteCapitalChiffre").classList.toggle("negatif", bilan.capital < 0);
-    $("carteVentes").textContent = "+" + bilan.total_ventes.toLocaleString("fr-FR");
-    $("carteDepenses").textContent = "-" + bilan.total_depenses.toLocaleString("fr-FR");
   } catch (e) { /* best-effort, voir commentaire ci-dessus */ }
 }
 
 async function demarrer() {
-  if (!jeton) { journal("Aucun jeton enregistre."); return; }
   try {
-    const bootstrap = await appelApi("/demo/bootstrap", { methode: "POST", corps: {} });
-    utilisatriceId = bootstrap.utilisatrice_id;
+    // utilisatriceId est deja connu si on arrive ici via connexion/
+    // inscription/"Compte de test" (#vueAuth) - /demo/bootstrap ne sert
+    // plus que de filet de securite (ex. vieux localStorage incomplet).
+    if (!utilisatriceId) {
+      const bootstrap = await appelApi("/demo/bootstrap", { methode: "POST", corps: {} });
+      utilisatriceId = bootstrap.utilisatrice_id;
+    }
     await nouvelleSession();
     await rafraichirCarteCapital();
     journal("Pret.");
@@ -995,6 +1509,218 @@ async function ouvrirFiches() {
 }
 function fermerFichesVue() { $("vueFiches").classList.remove("visible"); }
 
+// --- Profil (demande explicite, 2026-11-30 : champs choisis par Mohamed
+// pour le design, a envoyer a l'equipe - voir le commentaire sur #vueProfil
+// dans <style>). Local-only (localStorage) tant que Fadima n'a pas confirme
+// la vraie liste de champs : AUCUN appel API ici, par design.
+
+// Silhouette vide (demande explicite, 2026-11-30 : "supprimer la photo et
+// laisser la photo dans le coin vide") - un avatar generique, pas le logo
+// de l'appli, pour bien montrer qu'aucune photo n'est choisie.
+const PROFIL_SILHOUETTE_VIDE = "data:image/svg+xml;utf8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">' +
+  '<rect width="96" height="96" rx="48" fill="#eee6d8"/>' +
+  '<circle cx="48" cy="38" r="16" fill="#c9bca3"/>' +
+  '<path d="M48 58c-18 0-32 9-32 22v16h64V80c0-13-14-22-32-22z" fill="#c9bca3"/>' +
+  '</svg>'
+);
+
+function _profilPhoto() { return localStorage.getItem("ngoni_profil_photo"); }
+
+function actualiserAffichagePhoto() {
+  const photo = _profilPhoto();
+  $("profilPhoto").src = photo || PROFIL_SILHOUETTE_VIDE;
+  $("profilSupprimerPhoto").style.display = photo ? "inline-block" : "none";
+}
+
+// Synchronise l'icone du tableau de bord avec la photo de profil (demande
+// explicite, 2026-11-30) : appelee au chargement (commencer()) et a chaque
+// changement de photo.
+function appliquerPhotoEntete() {
+  const photo = _profilPhoto();
+  $("boutonProfilEntete").innerHTML = photo
+    ? `<img src="${photo}" alt="">`
+    : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
+}
+
+// Nom complet tel que renvoye par GET /profil (voir ouvrirProfil) - la photo
+// reste en localStorage (hors du document MODULE 0, choix de design separe),
+// mais nom/secteur/annees/etc. viennent maintenant du vrai back-end.
+let profilNomActuel = "";
+
+function actualiserAffichageNom() {
+  $("profilNomTexte").textContent = profilNomActuel || "Ajouter ton nom";
+}
+
+// Bascule entre l'affichage du nom (+ crayon) et ses 2 champs d'edition
+// (demande explicite, 2026-11-30 : "le nom en dessous de la photo avec un
+// symbole de stylo a cote"). Utilisatrice.nom est un champ unique cote
+// back-end (rempli a l'inscription) : on le separe au mieux en
+// prenom/nom sur le premier espace juste pour pre-remplir les 2 champs.
+function basculerEditionNom(enEdition) {
+  $("profilNomAffichage").style.display = enEdition ? "none" : "flex";
+  $("profilNomEdition").style.display = enEdition ? "flex" : "none";
+  if (enEdition) {
+    const parties = profilNomActuel.split(" ");
+    $("profilPrenom").value = parties.shift() || "";
+    $("profilNom").value = parties.join(" ");
+  }
+}
+
+async function enregistrerNom() {
+  const complet = [$("profilPrenom").value.trim(), $("profilNom").value.trim()].filter(Boolean).join(" ");
+  await appelApi(`/profil/${utilisatriceId}`, { methode: "PUT", corps: { nom: complet } });
+  profilNomActuel = complet;
+  actualiserAffichageNom();
+  basculerEditionNom(false);
+}
+
+// Secteur "Autre" : affiche le champ de precision seulement si choisi -
+// factorise car reutilise par #vueProfil et #vueOnboarding (meme liste fixe).
+function basculerZoneAutre(idSelect, idZone) {
+  $(idZone).style.display = $(idSelect).value === "Autre" ? "block" : "none";
+}
+function basculerSecteurAutre() { basculerZoneAutre("profilSecteur", "profilSecteurAutreZone"); }
+function basculerSecteurAutreOnboarding() { basculerZoneAutre("onboardingSecteur", "onboardingSecteurAutreZone"); }
+
+// Liste d'articles vendus (demande explicite de Mohamed, 2026-11-30) -
+// remplace l'ancien champ texte libre "produits_services" par une vraie
+// liste construite un nom a la fois, partagee entre l'onboarding et Profil
+// (voir ajouterArticle/retirerArticle/rendreArticles, appelees avec
+// prefixe="onboarding" ou "profil"). Purement local tant que l'etape/l'ecran
+// n'est pas valide : voir enregistrerArticles(prefixe) pour l'envoi.
+const ETATS_ARTICLES = { onboarding: [], profil: [] };
+
+function rendreArticles(prefixe) {
+  const conteneur = $(`${prefixe}ArticlesListe`);
+  conteneur.innerHTML = "";
+  ETATS_ARTICLES[prefixe].forEach((nom, i) => {
+    const puce = document.createElement("span");
+    puce.className = "article-puce";
+    const texte = document.createElement("span");
+    texte.textContent = nom;
+    const retirer = document.createElement("button");
+    retirer.type = "button";
+    retirer.textContent = "×";
+    retirer.setAttribute("aria-label", "Retirer " + nom);
+    retirer.onclick = () => retirerArticle(prefixe, i);
+    puce.appendChild(texte);
+    puce.appendChild(retirer);
+    conteneur.appendChild(puce);
+  });
+}
+
+function ajouterArticle(prefixe) {
+  const champ = $(`${prefixe}ArticleChamp`);
+  const nom = champ.value.trim();
+  if (!nom) return;
+  if (!ETATS_ARTICLES[prefixe].some((n) => n.toLowerCase() === nom.toLowerCase())) {
+    ETATS_ARTICLES[prefixe].push(nom);
+    rendreArticles(prefixe);
+  }
+  champ.value = "";
+  champ.focus();
+}
+
+function retirerArticle(prefixe, index) {
+  ETATS_ARTICLES[prefixe].splice(index, 1);
+  rendreArticles(prefixe);
+}
+
+// Envoie la liste courante (additif cote serveur, voir POST
+// /profil/{id}/articles) - no-op silencieux si la liste est vide (etape
+// "passable", comme le reste de l'onboarding).
+async function enregistrerArticles(prefixe) {
+  if (!ETATS_ARTICLES[prefixe].length) return;
+  await appelApi(`/profil/${utilisatriceId}/articles`, {
+    methode: "POST", corps: { articles: ETATS_ARTICLES[prefixe] },
+  });
+}
+
+function _champTexte(id) { return $(id).value.trim() || null; }
+function _champNombre(id) {
+  const brut = $(id).value.trim();
+  return brut === "" ? null : Number(brut);
+}
+
+async function ouvrirProfil() {
+  actualiserAffichagePhoto();
+  basculerEditionNom(false);
+  $("profilMessage").textContent = "Chargement...";
+  $("vueProfil").classList.add("visible");
+  try {
+    const profil = await appelApi(`/profil/${utilisatriceId}`, { methode: "GET" });
+    profilNomActuel = profil.nom || "";
+    actualiserAffichageNom();
+    $("profilAge").value = profil.age ?? "";
+    $("profilGenre").value = profil.genre || "";
+    $("profilQuartier").value = profil.quartier || "";
+    $("profilLangue").value = profil.langue || "bambara";
+    $("profilNomEntreprise").value = profil.nom_entreprise || "";
+    $("profilSecteur").value = profil.secteur_activite || "";
+    $("profilSecteurAutre").value = profil.secteur_activite_autre || "";
+    basculerSecteurAutre();
+    const { articles } = await appelApi(`/profil/${utilisatriceId}/articles`, { methode: "GET" });
+    ETATS_ARTICLES.profil = articles;
+    rendreArticles("profil");
+    $("profilAnnees").value = profil.anciennete_annees ?? "";
+    $("profilCapital").value = profil.capital_fcfa ?? "";
+    $("profilChiffreAffaires").value = profil.chiffre_affaires_mensuel_estime_fcfa ?? "";
+    $("profilCharges").value = profil.charges_mensuelles_texte || "";
+    $("profilBesoinFinancement").value = profil.besoin_financement_fcfa ?? "";
+    $("profilCanal").value = profil.canal_contact_prefere || "";
+    $("profilConsentement").checked = !!profil.consentement_donnees;
+    $("profilMessage").textContent = "";
+  } catch (e) {
+    $("profilMessage").textContent = "Erreur de chargement : " + e.message;
+  }
+}
+
+function fermerProfilVue() { $("vueProfil").classList.remove("visible"); }
+
+function onPhotoChoisie(evenement) {
+  const fichier = evenement.target.files[0];
+  if (!fichier) return;
+  const lecteur = new FileReader();
+  lecteur.onload = () => {
+    localStorage.setItem("ngoni_profil_photo", lecteur.result);
+    actualiserAffichagePhoto();
+    appliquerPhotoEntete();
+  };
+  lecteur.readAsDataURL(fichier);
+}
+
+function supprimerPhoto() {
+  localStorage.removeItem("ngoni_profil_photo");
+  actualiserAffichagePhoto();
+  appliquerPhotoEntete();
+}
+
+async function enregistrerProfil() {
+  try {
+    await appelApi(`/profil/${utilisatriceId}`, { methode: "PUT", corps: {
+      langue: $("profilLangue").value,
+      age: _champNombre("profilAge"),
+      genre: _champTexte("profilGenre"),
+      quartier: _champTexte("profilQuartier"),
+      nom_entreprise: _champTexte("profilNomEntreprise"),
+      secteur_activite: _champTexte("profilSecteur"),
+      secteur_activite_autre: _champTexte("profilSecteurAutre"),
+      anciennete_annees: _champNombre("profilAnnees"),
+      capital_fcfa: _champNombre("profilCapital"),
+      chiffre_affaires_mensuel_estime_fcfa: _champNombre("profilChiffreAffaires"),
+      charges_mensuelles_texte: _champTexte("profilCharges"),
+      besoin_financement_fcfa: _champNombre("profilBesoinFinancement"),
+      canal_contact_prefere: _champTexte("profilCanal"),
+      consentement_donnees: $("profilConsentement").checked,
+    }});
+    await enregistrerArticles("profil");
+    $("profilMessage").textContent = "Enregistré ✓";
+  } catch (e) {
+    $("profilMessage").textContent = "Erreur : " + e.message;
+  }
+}
+
 function _blobEnBase64(blob) {
   return new Promise((resoudre, rejeter) => {
     const lecteur = new FileReader();
@@ -1094,14 +1820,238 @@ if ("serviceWorker" in navigator) {
 // "Commencer" (geste utilisateur requis avant la toute premiere lecture
 // audio sur certains navigateurs/WebView, en plus de donner un vrai point
 // d'entree a l'appli plutot que les boutons directement).
+// Salutation + date affichees dans #enteteAccueil (voir le commentaire sur
+// #enteteAccueil dans <style>) - recalculee a chaque "Commencer" pour rester
+// juste meme si l'app reste ouverte depuis la veille.
+// Repli si nomUtilisatrice est vide (ex. "Compte de test", qui n'a pas de
+// nom - voir utiliserCompteTest) : garde un accueil chaleureux plutot que
+// "I ni tile, " coupe court.
+const PRENOM_PLACEHOLDER = "Fatoumata";
+
+// Salutations par moment de la journee (demande explicite, 2026-11-30) :
+// "Aw ni ..." (poli/pluriel, pas "I ni ..." familier/singulier) - coherent
+// avec le "aw bisimila" deja valide du message d'accueil vocal, voir
+// menu_principal, messages_bambara.py. Recherchees sur plusieurs sources
+// recoupees (pas encore validees a l'oreille par Fadima, contrairement au
+// reste du vocabulaire bambara du projet - a confirmer avec elle) :
+// sɔgɔma = matin, tile = midi/chaleur du jour, wula = fin d'apres-midi/soiree
+// (~16h-19h), su = nuit. La plupart des sources distinguent ces 4 moments
+// plutot que les 3 utilises avant ce changement (qui n'avait pas "wula").
+function rafraichirSalutation() {
+  const heure = new Date().getHours();
+  const base = heure < 12 ? "Aw ni sɔgɔma"
+    : heure < 16 ? "Aw ni tile"
+    : heure < 19 ? "Aw ni wula"
+    : "Aw ni su";
+  $("entheteSalutation").textContent = `${base}, ${nomUtilisatrice || PRENOM_PLACEHOLDER}`;
+  $("entheteDate").textContent = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+}
+
 async function commencer() {
   $("vueAccueil").style.display = "none";
   $("vuePrincipale").classList.add("visible");
-  if (jeton) await demarrer();
-  else journal("Aucun jeton : ouvrir le reglage (5 appuis coin haut-gauche de l'ecran).");
+  rafraichirSalutation();
+  appliquerPhotoEntete();
+  await demarrer();
 }
 
-if (!jeton) journal("Aucun jeton : ouvrir le reglage (5 appuis coin haut-gauche de l'ecran).");
+// ---------- Assistant d'onboarding (#vueOnboarding, document MODULE 0) ----
+// Propose une seule fois, juste apres une inscription reussie (voir
+// _entrerDansLApp). 4 etapes, toutes "passables" sauf la 4e (consentement,
+// seul champ "Obligatoire" du document avec Nom/Prenom, deja couvert par
+// l'inscription). Sauvegarde etape par etape (PUT /profil/{id}) plutot que
+// tout a la fin : rien n'est perdu si l'utilisatrice quitte en cours de
+// route. Les memes champs restent modifiables plus tard dans #vueProfil.
+let onboardingEtapeActuelle = 1;
+
+function _afficherEtapeOnboarding(n) {
+  onboardingEtapeActuelle = n;
+  for (let i = 1; i <= 4; i++) {
+    $(`onboardingEtape${i}`).style.display = i === n ? "block" : "none";
+  }
+  $("onboardingNumero").textContent = String(n);
+  $("onboardingPasser").style.display = n === 4 ? "none" : "inline-block";
+  $("onboardingSuivant").textContent = n === 4 ? "Terminer" : "Suivant";
+  actualiserBoutonOnboarding();
+}
+
+// Le bouton "Terminer" (etape 4) reste desactive sans case consentement
+// cochee - seule contrainte "obligatoire" de tout l'assistant.
+function actualiserBoutonOnboarding() {
+  $("onboardingSuivant").disabled = onboardingEtapeActuelle === 4 && !$("onboardingConsentement").checked;
+}
+
+function ouvrirOnboarding() {
+  $("onboardingAge").value = "";
+  $("onboardingGenre").value = "Femme";
+  $("onboardingQuartier").value = "";
+  $("onboardingLangue").value = "bambara";
+  $("onboardingNomEntreprise").value = "";
+  $("onboardingSecteur").value = "";
+  $("onboardingSecteurAutre").value = "";
+  basculerSecteurAutreOnboarding();
+  ETATS_ARTICLES.onboarding = [];
+  rendreArticles("onboarding");
+  $("onboardingAnnees").value = "";
+  $("onboardingCapital").value = "";
+  $("onboardingChiffreAffaires").value = "";
+  $("onboardingCharges").value = "";
+  $("onboardingBesoinFinancement").value = "";
+  $("onboardingCanal").value = "";
+  $("onboardingConsentement").checked = false;
+  _afficherEtapeOnboarding(1);
+  $("vueOnboarding").classList.add("visible");
+}
+
+function _champsEtapeOnboarding(n) {
+  if (n === 1) return {
+    age: _champNombre("onboardingAge"),
+    genre: _champTexte("onboardingGenre"),
+    quartier: _champTexte("onboardingQuartier"),
+  };
+  if (n === 2) return {
+    langue: $("onboardingLangue").value,
+    nom_entreprise: _champTexte("onboardingNomEntreprise"),
+    secteur_activite: _champTexte("onboardingSecteur"),
+    secteur_activite_autre: _champTexte("onboardingSecteurAutre"),
+    anciennete_annees: _champNombre("onboardingAnnees"),
+  };
+  if (n === 3) return {
+    capital_fcfa: _champNombre("onboardingCapital"),
+    chiffre_affaires_mensuel_estime_fcfa: _champNombre("onboardingChiffreAffaires"),
+    charges_mensuelles_texte: _champTexte("onboardingCharges"),
+    besoin_financement_fcfa: _champNombre("onboardingBesoinFinancement"),
+  };
+  return {
+    canal_contact_prefere: _champTexte("onboardingCanal"),
+    consentement_donnees: $("onboardingConsentement").checked,
+  };
+}
+
+async function etapeSuivanteOnboarding() {
+  try {
+    await appelApi(`/profil/${utilisatriceId}`, { methode: "PUT", corps: _champsEtapeOnboarding(onboardingEtapeActuelle) });
+    if (onboardingEtapeActuelle === 2) await enregistrerArticles("onboarding");
+  } catch (e) {
+    journal("Erreur d'enregistrement du profil : " + e.message);
+  }
+  if (onboardingEtapeActuelle >= 4) { terminerOnboarding(); return; }
+  _afficherEtapeOnboarding(onboardingEtapeActuelle + 1);
+}
+
+function passerEtapeOnboarding() {
+  _afficherEtapeOnboarding(onboardingEtapeActuelle + 1);
+}
+
+function terminerOnboarding() {
+  $("vueOnboarding").classList.remove("visible");
+  $("vueAccueil").style.display = "flex";
+}
+
+// ---------- Connexion / inscription (voir #vueAuth, et le commentaire sur
+// base_donnees.creer_utilisatrice pour le detail du choix "minimaliste pour
+// commencer", demande explicite de Mohamed, 2026-11-30) ----------
+
+function basculerAuth(mode) {
+  const estConnexion = mode === "connexion";
+  $("ongletConnexion").classList.toggle("actif", estConnexion);
+  $("ongletInscription").classList.toggle("actif", !estConnexion);
+  $("formConnexion").style.display = estConnexion ? "flex" : "none";
+  $("formInscription").style.display = estConnexion ? "none" : "flex";
+  $("authErreur").textContent = "";
+}
+
+// Point d'entree commun aux 3 chemins (connexion/inscription/compte de
+// test) : fixe l'identite courante, la retient pour les prochaines
+// ouvertures de l'appli sur ce telephone, puis bascule vers #vueAccueil
+// (qui garde son role de "vrai geste utilisateur avant le premier son",
+// voir son commentaire dans <style>). apresInscription=true (uniquement
+// depuis envoyerInscription) propose l'assistant de profil (#vueOnboarding,
+// document MODULE 0) avant #vueAccueil - pas apres une connexion ni un
+// "Compte de test".
+function _entrerDansLApp(id, nom, apresInscription) {
+  utilisatriceId = id;
+  nomUtilisatrice = nom || "";
+  localStorage.setItem("ngoni_utilisatrice_id", String(id));
+  localStorage.setItem("ngoni_utilisatrice_nom", nomUtilisatrice);
+  $("vueAuth").style.display = "none";
+  if (apresInscription) {
+    ouvrirOnboarding();
+  } else {
+    $("vueAccueil").style.display = "flex";
+  }
+}
+
+async function envoyerConnexion() {
+  const telephone = $("connexionTelephone").value.trim();
+  const code_pin = $("connexionPin").value.trim();
+  if (!telephone || code_pin.length !== 4) {
+    $("authErreur").textContent = "Numéro et code PIN (4 chiffres) requis.";
+    return;
+  }
+  try {
+    const reponse = await appelApi("/connexion", { methode: "POST", corps: { telephone, code_pin } });
+    _entrerDansLApp(reponse.utilisatrice_id, reponse.nom);
+  } catch (e) {
+    $("authErreur").textContent = "Numéro ou code PIN incorrect.";
+  }
+}
+
+async function envoyerInscription() {
+  const nom = $("inscriptionNom").value.trim();
+  const telephone = $("inscriptionTelephone").value.trim();
+  const code_pin = $("inscriptionPin").value.trim();
+  const site = $("inscriptionSite").value.trim();
+  if (!nom || !telephone || !site || code_pin.length !== 4) {
+    $("authErreur").textContent = "Tous les champs sont obligatoires (PIN = 4 chiffres).";
+    return;
+  }
+  try {
+    const reponse = await appelApi("/inscription", { methode: "POST", corps: { nom, telephone, code_pin, site } });
+    _entrerDansLApp(reponse.utilisatrice_id, reponse.nom, true);
+  } catch (e) {
+    $("authErreur").textContent = String(e.message).includes("409")
+      ? "Un compte existe déjà avec ce numéro."
+      : "Erreur : " + e.message;
+  }
+}
+
+// Reprend l'ancien chemin /demo/bootstrap (voir api.py) : garde a l'equipe
+// un moyen rapide de tester sans creer un vrai compte a chaque fois.
+async function utiliserCompteTest() {
+  try {
+    const bootstrap = await appelApi("/demo/bootstrap", { methode: "POST", corps: {} });
+    _entrerDansLApp(bootstrap.utilisatrice_id, "");
+  } catch (e) {
+    $("authErreur").textContent = "Erreur : " + e.message;
+  }
+}
+
+// Permet de rebasculer vers #vueAuth sur un appareil partage entre
+// plusieurs utilisatrices (demande implicite : "on va utiliser les noms
+// des personnes", 2026-11-30) - n'efface que l'identite.
+function seDeconnecter() {
+  localStorage.removeItem("ngoni_utilisatrice_id");
+  localStorage.removeItem("ngoni_utilisatrice_nom");
+  utilisatriceId = null;
+  nomUtilisatrice = "";
+  sessionId = null;
+  $("vueAccueil").style.display = "none";
+  $("vueAuth").style.display = "flex";
+}
+
+// Restaure une identite deja enregistree sur cet appareil (evite de
+// redemander le telephone/PIN a chaque ouverture) : saute directement
+// #vueAuth pour aller a #vueAccueil, qui reste le point de depart commun
+// (geste utilisateur requis avant le premier son, voir son commentaire).
+const utilisatriceIdSauvee = localStorage.getItem("ngoni_utilisatrice_id");
+if (utilisatriceIdSauvee) {
+  utilisatriceId = Number(utilisatriceIdSauvee);
+  nomUtilisatrice = localStorage.getItem("ngoni_utilisatrice_nom") || "";
+  $("vueAuth").style.display = "none";
+  $("vueAccueil").style.display = "flex";
+}
+
 </script>
 </body>
 </html>

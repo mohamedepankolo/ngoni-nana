@@ -21,7 +21,7 @@ from montants import extraire_nombres, normaliser
 from moteur import base_donnees as db
 from moteur import messages_bambara as msg
 from moteur.dictionnaire_mots_cles import reconnaitre_choix_menu, reconnaitre_confirmation, reconnaitre_intention
-from moteur.moteur_decision import Session, est_une_redite_numerique_fiable
+from moteur.moteur_decision import Session, est_une_redite_numerique_fiable, trouver_article_proche
 
 # Intentions qui ne font que lire des données déjà en base : rien à écrire, et
 # donc rien à faire confirmer par un "oui" avant de répondre (cas 4 et 6 du
@@ -163,6 +163,21 @@ class _EtatSession:
     # Mohamed - la docstring de _traiter_confirmation_champ documentait déjà
     # cette limite comme "à corriger si observé en test réel").
     refus_champ_consecutifs: int = 0
+    # Suggestion d'article la plus proche en attente de confirmation (voir
+    # _detecter_suggestion_article, _traiter_confirmation_article) - distinct
+    # de champ_a_confirmer (relecture d'un CHIFFRE déjà saisi : un "non"
+    # redemande ce champ) : ici un "non" garde le texte déjà saisi tel quel,
+    # sans jamais redemander ni bloquer (un nom d'article mal compris se
+    # corrige sans risque, voir confirmer_champ dans messages_bambara.py).
+    article_suggestion: str | None = None
+    # Empêche de reproposer la même suggestion à chaque champ suivant rempli :
+    # une fois réglé, "article" reste dans contrat["champs"] à chaque tour
+    # suivant (voir Session.champs_confirmes), donc sans cet indicateur la
+    # vérification se redéclencherait en boucle sur la même valeur déjà
+    # tranchée. Remis à False quand l'article est choisi pour correction
+    # (_traiter_choix_champ_a_corriger) ou qu'une nouvelle action démarre
+    # (_traiter_reponse_continuer) : la nouvelle valeur doit être revérifiée.
+    article_verifie: bool = False
 
 
 class AgentVocal:
@@ -247,11 +262,13 @@ class AgentVocal:
         menu numérique ou parole libre), "champ:<nom>" (un champ précis
         manque - clavier numérique pour quantite/montant_fcfa, texte libre
         pour article/client), "confirmation_champ:<nom>" (relecture d'un
-        chiffre à confirmer), "choix_champ:<nom1>,<nom2>,..." (après un "non"
-        au résumé : lequel de ces champs corriger, voir CHAMPS_CORRIGIBLES),
-        "confirmation" (confirmation globale de fin de transaction) ou
-        "continuer" ("veux-tu faire autre chose ?"). Reflète exactement
-        l'ordre de branchement de _traiter_texte_interne.
+        chiffre à confirmer), "confirmation_article:<suggestion>" (article
+        saisi proche d'un article connu, "tu veux dire X ?" - voir
+        _detecter_suggestion_article), "choix_champ:<nom1>,<nom2>,..." (après
+        un "non" au résumé : lequel de ces champs corriger, voir
+        CHAMPS_CORRIGIBLES), "confirmation" (confirmation globale de fin de
+        transaction) ou "continuer" ("veux-tu faire autre chose ?"). Reflète
+        exactement l'ordre de branchement de _traiter_texte_interne.
         """
         if etat.attente_continuer:
             return "continuer"
@@ -259,6 +276,8 @@ class AgentVocal:
             return "choix_champ:" + ",".join(etat.champs_a_choisir)
         if etat.champ_a_confirmer:
             return f"confirmation_champ:{etat.champ_a_confirmer}"
+        if etat.article_suggestion:
+            return f"confirmation_article:{etat.article_suggestion}"
         if etat.champ_en_attente:
             return f"champ:{etat.champ_en_attente}"
         if etat.en_attente_confirmation:
@@ -277,6 +296,9 @@ class AgentVocal:
 
         if etat.champ_a_confirmer:
             return self._traiter_confirmation_champ(bd, etat, session_id, utilisatrice_id, texte)
+
+        if etat.article_suggestion:
+            return self._traiter_confirmation_article(bd, etat, session_id, utilisatrice_id, texte)
 
         if etat.champ_en_attente:
             return self._combler_champ_en_attente(bd, etat, session_id, utilisatrice_id, texte)
@@ -336,6 +358,10 @@ class AgentVocal:
             self._cloturer_session(bd, session_id, statut="incomplete")
             return self._repondre(bd, session_id, contrat, msg.escalade())
 
+        suggestion = self._detecter_suggestion_article(bd, etat, session_id, utilisatrice_id, s, contrat)
+        if suggestion is not None:
+            return suggestion
+
         # action == "demander_confirmation"
         if contrat["intention"] in INTENTIONS_LECTURE_SEULE and contrat["confiance"] == "haute":
             s.confirmer()
@@ -383,6 +409,7 @@ class AgentVocal:
             etat.attente_continuer = False
             etat.tentatives_continuer = 0
             etat.session_moteur = Session()
+            etat.article_verifie = False
             return self._traiter_nouvelle_action(bd, etat, session_id, utilisatrice_id, texte)
 
         reponse = reconnaitre_confirmation(texte)
@@ -390,6 +417,7 @@ class AgentVocal:
             etat.attente_continuer = False
             etat.tentatives_continuer = 0
             etat.session_moteur = Session()
+            etat.article_verifie = False
             contrat = {"intention": None, "champs": {}, "confiance": "haute", "action": "continuer_session"}
             return self._repondre(bd, session_id, contrat, msg.pret_a_ecouter())
         if reponse is False:
@@ -456,6 +484,8 @@ class AgentVocal:
 
         etat.champs_a_choisir = None
         s.champs_confirmes.pop(champ, None)
+        if champ == "article":
+            etat.article_verifie = False
         etat.champ_en_attente = champ
         contrat = {"intention": s.intention, "champs": dict(s.champs_confirmes),
                    "confiance": "a_confirmer", "action": "demander_confirmation"}
@@ -550,6 +580,10 @@ class AgentVocal:
         msg.demander_precision_montant() - bug réel trouvé en testant "9" puis
         l'article dans un tour séparé (2026-11-18).
         """
+        suggestion = self._detecter_suggestion_article(bd, etat, session_id, utilisatrice_id, s, contrat)
+        if suggestion is not None:
+            return suggestion
+
         if contrat["intention"] in INTENTIONS_LECTURE_SEULE and contrat["confiance"] == "haute":
             etat.champ_en_attente = None
             message = self._repondre_lecture(bd, utilisatrice_id, contrat)
@@ -567,6 +601,78 @@ class AgentVocal:
         etat.champ_en_attente = manquant
         construire = CONSTRUCTEURS_DEMANDE_CHAMP.get(manquant, msg.demander_precision_montant)
         return self._repondre(bd, session_id, contrat, construire())
+
+    def _detecter_suggestion_article(self, bd, etat: "_EtatSession", session_id: int,
+                                      utilisatrice_id: int, s: Session, contrat: dict) -> dict | None:
+        """Si "article" vient tout juste d'être saisi et ne correspond à aucun
+
+        article déjà connu de cette utilisatrice, mais qu'un article connu
+        très proche existe (confusion ASR/frappe plausible), propose une
+        confirmation ("tu veux dire X ?" - voir _traiter_confirmation_article)
+        avant de poursuivre. Ne bloque jamais : si rien de proche n'est
+        trouvé, ou si l'article tape déjà exactement (insensible à la casse)
+        un article connu, renvoie None et le flux continue normalement.
+
+        Ne se déclenche qu'une seule fois par article saisi (etat.
+        article_verifie) : "article" reste dans contrat["champs"] à chaque
+        tour suivant une fois réglé (voir Session.champs_confirmes), donc
+        sans cet indicateur la même suggestion serait reproposée à chaque
+        champ suivant rempli (quantité, montant...).
+        """
+        if etat.article_verifie:
+            return None
+        article = contrat["champs"].get("article")
+        if not article:
+            return None
+        etat.article_verifie = True
+        articles_connus = db.lister_tiers(bd, utilisatrice_id)["articles"]
+        if any(a.lower() == article.lower() for a in articles_connus):
+            return None
+        proche = trouver_article_proche(article, articles_connus)
+        if proche is None:
+            return None
+        etat.article_suggestion = proche
+        contrat_question = {"intention": s.intention, "champs": dict(s.champs_confirmes),
+                             "confiance": "a_confirmer", "action": "demander_confirmation"}
+        return self._repondre(bd, session_id, contrat_question, msg.confirmer_article_proche(article, proche))
+
+    def _traiter_confirmation_article(self, bd, etat: "_EtatSession", session_id: int,
+                                       utilisatrice_id: int, texte: str) -> dict:
+        """Répond à "tu veux dire X ?" (_detecter_suggestion_article).
+
+        "oui" : remplace l'article saisi par la suggestion. Tout le reste -
+        "non", une réponse incomprise, ou une redite de la phrase entière
+        sans oui/non explicite - garde le texte déjà saisi tel quel et
+        poursuit : jamais de re-demande ici, contrairement à
+        _traiter_confirmation_champ (voir confirmer_champ dans
+        messages_bambara.py : un nom d'article mal compris se corrige sans
+        risque, pas besoin d'insister). Le cas "redite de la phrase entière"
+        (même mot-clé d'action reconnu) passe par s.recevoir pour ne pas
+        perdre une correction simultanée d'un AUTRE champ dans cette même
+        phrase (même motif que _combler_champ_en_attente/
+        _traiter_confirmation_champ, bug réel du 2026-10-09 sinon).
+        """
+        s = etat.session_moteur
+        suggestion = etat.article_suggestion
+        etat.article_suggestion = None
+
+        meme_action_redite = s.intention is not None and (
+            reconnaitre_intention(texte) == s.intention or reconnaitre_choix_menu(texte) == s.intention
+        )
+        if meme_action_redite:
+            contrat = s.recevoir(texte)
+            if contrat["action"] == "reformuler":
+                return self._repondre(bd, session_id, contrat, msg.reformulation(s.tentatives_reformulation))
+            return self._apres_champ_confirme(bd, etat, session_id, utilisatrice_id, s, contrat)
+
+        if reconnaitre_confirmation(texte) is True:
+            s.champs_confirmes["article"] = suggestion
+        # "non", ou toute réponse ni oui ni non : garde le texte déjà saisi
+        # tel quel (voir docstring ci-dessus - pas de re-demande).
+        contrat = {"intention": s.intention, "champs": dict(s.champs_confirmes),
+                   "confiance": "a_confirmer" if s.premier_champ_manquant() else "haute",
+                   "action": "demander_confirmation"}
+        return self._apres_champ_confirme(bd, etat, session_id, utilisatrice_id, s, contrat)
 
     def _traiter_confirmation_champ(self, bd, etat: "_EtatSession", session_id: int,
                                      utilisatrice_id: int, texte: str) -> dict:

@@ -324,6 +324,20 @@ def confirmer_champ(champ: str, valeur) -> str:
     return "I sɔnna wa?"
 
 
+def confirmer_article_proche(saisi: str, suggestion: str) -> str:
+    """"Tu veux dire X ?" quand l'article juste saisi ressemble fortement à
+
+    un article déjà connu sans lui correspondre exactement (voir
+    agent_vocal.trouver_article_proche/_detecter_suggestion_article) -
+    jamais posée en cas de correspondance exacte, et un "non" garde le
+    texte original tel quel sans jamais bloquer (voir le docstring de
+    confirmer_champ ci-dessus : contrairement à un chiffre, un nom
+    d'article mal compris se corrige sans risque). Reprend le gabarit
+    "Yala ... wa?" déjà utilisé pour une question fermée (voir continuer()).
+    """
+    return f"I ko {saisi}. Yala {suggestion} de don wa?"
+
+
 def demander_precision_montant() -> str:
     return "Wari hakɛ fɔ."
 

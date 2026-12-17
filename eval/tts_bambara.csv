@@ -1,0 +1,47 @@
+id,input,expected_output,language,category
+tts-001,"I ni ce, aw bisimila N'GONI NANA na. Kelen : feere. Fila : sara. Saba : jagokun. Kononton : bolo.",,bm,menu
+tts-002,Yala i b'a fɛ ka dɔ wɛrɛ kɛ wa?,,bm,menu
+tts-003,Ne lamɛnna.,,bm,menu
+tts-004,I ni ce. K'an bɛn.,,bm,menu
+tts-005,Ne bɛna i bila animatrice kɔrɔ.,,bm,menu
+tts-006,safunɛ saba feerelen bɛ na kɛmɛ saba ma. I sɔnna wa?,,bm,vente
+tts-007,tiga bɔrɛ fila feerelen bɛ na waa saba ma. I sɔnna wa?,,bm,vente
+tts-008,fini kelen feerelen bɛ na waa kelen ni kɛmɛ duuru ma. I sɔnna wa?,,bm,vente
+tts-009,"gban tan feerelen bɛ na kɛmɛ duuru ma, Mariam ye juru la. I sɔnna wa?",,bm,vente
+tts-010,"saga saba feerelen bɛ na waa bi duuru ma, Awa Traoré ye juru la. I sɔnna wa?",,bm,vente
+tts-011,wari sogo : wari kɛmɛ sara. I sɔnna wa?,,bm,depense
+tts-012,"bɔrɛ : wari waa duuru san juru la, Boubacar Keïta fɛ. I sɔnna wa?",,bm,depense
+tts-013,Fatoumata Berthé ka juru ye wari waa fila ye. I sɔnna wa?,,bm,client
+tts-014,Oumar Diarra ye wari waa kelen sara. I sɔnna wa?,,bm,client
+tts-015,Alassane Sidibé : wari waa naani sara. I sɔnna wa?,,bm,client
+tts-016,I bɛ wari waa kononton de sara Boubacar Keïta ye fɔlɔ.,,bm,client
+tts-017,I bɛ wari waa mugan ni naani de sara forow bɛɛ ye fɔlɔ.,,bm,client
+tts-018,I ka jagokun ye wari waa bi wolonwula ye.,,bm,capital
+tts-019,I ka jagokun bɛna kɛ wari waa kɛmɛ ye. I sɔnna wa?,,bm,capital
+tts-020,Wari waa tan ni duuru bɛna fara i ka jagokun kan. I sɔnna wa?,,bm,capital
+tts-021,tiga bɔrɛ mugan bɛna bila i ka bolo la. I sɔnna wa?,,bm,stock
+tts-022,safunɛ fila de bɛ i bolo. Bɔrɛ ka dɔgɔ.,,bm,stock
+tts-023,fini tan ni duuru de bɛ i bolo.,,bm,stock
+tts-024,"SFD Nyèsigiso : wari waa mugan ni duuru juru la, kalo wooro kɔnɔ, kalo kelen-kelen wari waa duuru sara. I sɔnna wa?",,bm,sfd
+tts-025,"SFD Kafo Jiginew : wari waa bi naani juru la, kalo tan ni fila kɔnɔ, kalo kelen-kelen wari waa saba ni kɛmɛ wooro sara. I sɔnna wa?",,bm,sfd
+tts-026,SFD wari waa saba ni kɛmɛ wooro sara. I sɔnna wa?,,bm,sfd
+tts-027,I bɛ wari waa mugan ni seegin ni kɛmɛ seegin de sara SFD ye fɔlɔ. Kalo nata wari waa saba ni kɛmɛ wooro.,,bm,sfd
+tts-028,I bɛ wari fu de sara SFD ye fɔlɔ.,,bm,sfd
+tts-029,A tɔgɔ fɔ.,,bm,demande_courte
+tts-030,Hakɛ fɔ.,,bm,demande_courte
+tts-031,Wari hakɛ fɔ.,,bm,demande_courte
+tts-032,Mɔgɔ tɔgɔ fɔ.,,bm,demande_courte
+tts-033,Fɛn feerelikɛla tɔgɔ fɔ.,,bm,demande_courte
+tts-034,SFD tɔgɔ fɔ.,,bm,demande_courte
+tts-035,Kalo hakɛ fɔ.,,bm,demande_courte
+tts-036,Kalo kelen-kelen wari hakɛ fɔ.,,bm,demande_courte
+tts-037,A tɔgɔ fɔ tuguni.,,bm,demande_courte
+tts-038,Hakɛ fɔ tuguni.,,bm,demande_courte
+tts-039,I ko wari waa saba. I sɔnna wa?,,bm,confirmation
+tts-040,I ko wolonwula. I sɔnna wa?,,bm,confirmation
+tts-041,I ko safine. Yala safunɛ de don wa?,,bm,confirmation
+tts-042,Mun tɛ bɛn? kelen : a tɔgɔ. fila : hakɛ. saba : wari.,,bm,confirmation
+tts-043,A sɛbɛnna. Yala i b'a fɛ ka dɔ wɛrɛ kɛ wa?,,bm,confirmation
+tts-044,Ne ma a faamu. A fɔ tuguni.,,bm,reformulation
+tts-045,"Ne ma a faamu fɔlɔ. A fɔ ka jɛya : feere, sara, jagokun, juru, walima bolo.",,bm,reformulation
+tts-046,Ne tɛ se k'o fɔ fɔlɔ.,,bm,reformulation

@@ -17,7 +17,6 @@ prérequis pour tester le pipeline ASR -> moteur -> TTS de bout en bout.
 """
 import base64
 import io
-import json
 import logging
 import os
 import tempfile
@@ -27,7 +26,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -105,23 +104,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.get("/web/config.js")
-def config_web():
-    """Fournit le jeton API à la page de test sans que l'équipe ait à le
-
-    taper à la main sur chaque appareil (geste caché 5 appuis en secours
-    seulement, voir index.html). Pas d'authentification ici par construction
-    (une page qui doit D'ABORD obtenir le jeton ne peut pas déjà le
-    présenter) : cohérent avec le reste de ce module, qui documente déjà ce
-    jeton comme une protection minimale contre les accès accidentels, pas un
-    vrai contrôle d'accès (section 1, à construire pour de vrai avec des
-    comptes réels). Enregistré AVANT le mount StaticFiles ci-dessous pour
-    que cette route explicite soit essayée en premier.
-    """
-    jeton = os.environ.get("API_TOKEN", "")
-    return PlainTextResponse(f"window.NGONI_JETON = {json.dumps(jeton)};\n", media_type="application/javascript")
 
 
 # Page de test "appui pour parler" (voir moteur/web/README.md) : usage
@@ -325,6 +307,133 @@ def reinitialiser_session(session_id: int, agent: AgentVocal = Depends(obtenir_a
     """
     agent.reinitialiser(session_id)
     return {"attente": "menu"}
+
+
+class InscriptionRequete(BaseModel):
+    nom: str
+    telephone: str
+    code_pin: str
+    site: str
+
+
+class ConnexionRequete(BaseModel):
+    telephone: str
+    code_pin: str
+
+
+@app.post("/inscription", dependencies=[Depends(verifier_jeton)])
+def inscription(requete: InscriptionRequete):
+    """Création d'un compte réel (nom, téléphone, code PIN) - voir #vueAuth,
+    index.html, et le commentaire sur base_donnees.creer_utilisatrice pour le
+    détail du choix "minimaliste pour commencer" (demande explicite de
+    Mohamed, 2026-11-30, suite aux retours de Fadima). Remplace /demo/bootstrap
+    pour une utilisatrice qui ouvre l'appli pour de vrai ; /demo/bootstrap
+    reste disponible pour les tests internes de l'équipe ("Compte de test").
+    Validation volontairement minimale : juste de quoi éviter les erreurs de
+    saisie les plus courantes, pas une validation exhaustive.
+    """
+    nom = requete.nom.strip()
+    telephone = requete.telephone.strip()
+    code_pin = requete.code_pin.strip()
+    site = requete.site.strip()
+    if not nom or not telephone or not site:
+        raise HTTPException(status_code=422, detail="Nom, téléphone et site sont obligatoires.")
+    if not (code_pin.isdigit() and len(code_pin) == 4):
+        raise HTTPException(status_code=422, detail="Le code PIN doit comporter exactement 4 chiffres.")
+    with _SessionLocal() as bd:
+        try:
+            u = db.creer_utilisatrice(bd, nom=nom, telephone=telephone, code_pin=code_pin, site=site)
+        except db.TelephoneDejaUtilise:
+            raise HTTPException(status_code=409, detail="Un compte existe déjà avec ce numéro.")
+        return {"utilisatrice_id": u.id, "nom": u.nom}
+
+
+@app.post("/connexion", dependencies=[Depends(verifier_jeton)])
+def connexion(requete: ConnexionRequete):
+    """Voir le commentaire sur /inscription."""
+    with _SessionLocal() as bd:
+        u = db.trouver_par_identifiants(bd, telephone=requete.telephone.strip(), code_pin=requete.code_pin.strip())
+        if u is None:
+            raise HTTPException(status_code=401, detail="Numéro ou code PIN incorrect.")
+        return {"utilisatrice_id": u.id, "nom": u.nom}
+
+
+class ProfilRequete(BaseModel):
+    """Profil complet (MODULE 0, document transmis par Mohamed le 2026-11-30)
+
+    - voir db.CHAMPS_PROFIL. Tous les champs sont optionnels : une seule
+    route sert à la fois l'onboarding (un appel par étape "Suivant", champs
+    partiels) et les modifications ultérieures depuis Profil (un ou
+    plusieurs champs à la fois). Un champ omis ou null n'écrase pas la
+    valeur déjà enregistrée (voir db.enregistrer_profil).
+    """
+    nom: str | None = None
+    langue: str | None = None
+    age: int | None = None
+    genre: str | None = None
+    quartier: str | None = None
+    nom_entreprise: str | None = None
+    secteur_activite: str | None = None
+    secteur_activite_autre: str | None = None
+    anciennete_annees: int | None = None
+    capital_fcfa: int | None = None
+    chiffre_affaires_mensuel_estime_fcfa: int | None = None
+    charges_mensuelles_texte: str | None = None
+    besoin_financement_fcfa: int | None = None
+    consentement_donnees: bool | None = None
+    canal_contact_prefere: str | None = None
+
+
+@app.put("/profil/{utilisatrice_id}", dependencies=[Depends(verifier_jeton)])
+def mettre_a_jour_profil(utilisatrice_id: int, requete: ProfilRequete):
+    """Ecran Profil et assistant d'onboarding (juste après l'inscription) -
+
+    voir #vueOnboarding/#vueProfil, index.html. Mise à jour partielle :
+    seuls les champs fournis (non null) dans le corps sont écrits.
+    """
+    with _SessionLocal() as bd:
+        utilisatrice = db.enregistrer_profil(bd, utilisatrice_id, **requete.model_dump())
+        if utilisatrice is None:
+            raise HTTPException(status_code=404, detail="Utilisatrice introuvable.")
+        return db.obtenir_profil(bd, utilisatrice_id)
+
+
+@app.get("/profil/{utilisatrice_id}", dependencies=[Depends(verifier_jeton)])
+def lire_profil(utilisatrice_id: int):
+    """Voir le commentaire sur PUT /profil/{utilisatrice_id}."""
+    with _SessionLocal() as bd:
+        profil = db.obtenir_profil(bd, utilisatrice_id)
+        if profil is None:
+            raise HTTPException(status_code=404, detail="Utilisatrice introuvable.")
+        return profil
+
+
+class ArticlesRequete(BaseModel):
+    """Pré-déclaration des articles vendus (demande explicite de Mohamed,
+
+    2026-11-30) - voir db.enregistrer_articles. Additif uniquement : ne
+    supprime jamais un article déjà connu, même absent de cette liste.
+    """
+    articles: list[str]
+
+
+@app.post("/profil/{utilisatrice_id}/articles", dependencies=[Depends(verifier_jeton)])
+def ajouter_articles(utilisatrice_id: int, requete: ArticlesRequete):
+    """Onboarding étape 2 et Profil : ajoute les noms fournis à la liste
+
+    d'articles de l'utilisatrice (voir db.enregistrer_articles). Ces
+    articles deviennent immédiatement utilisables pour la gestion du stock
+    (item 8 du menu, et la liste déroulante de /fiches/disponibles).
+    """
+    with _SessionLocal() as bd:
+        return {"articles": db.enregistrer_articles(bd, utilisatrice_id, requete.articles)}
+
+
+@app.get("/profil/{utilisatrice_id}/articles", dependencies=[Depends(verifier_jeton)])
+def lire_articles(utilisatrice_id: int):
+    """Voir le commentaire sur POST /profil/{utilisatrice_id}/articles."""
+    with _SessionLocal() as bd:
+        return {"articles": db.lister_tiers(bd, utilisatrice_id)["articles"]}
 
 
 @app.post("/demo/bootstrap", dependencies=[Depends(verifier_jeton)])
