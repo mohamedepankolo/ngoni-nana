@@ -503,6 +503,26 @@ def test_profil_refuse_sans_jeton():
     assert client.get(f"/profil/{utilisatrice_id}").status_code == 401
 
 
+def test_photo_profil_suit_le_compte_entre_deux_connexions():
+    # Simule le scenario "telephone perdu, connexion depuis un autre appareil" :
+    # la photo doit etre lisible via un 2e client sans rien partager d'autre
+    # que utilisatrice_id (comme le reste du profil).
+    client = TestClient(app)
+    utilisatrice_id = _inscrire(client)
+    photo = "data:image/jpeg;base64,abc123"
+
+    r = client.put(f"/profil/{utilisatrice_id}", headers=ENTETES, json={"photo_profil": photo})
+    assert r.status_code == 200
+
+    autre_appareil = TestClient(app)
+    profil = autre_appareil.get(f"/profil/{utilisatrice_id}", headers=ENTETES).json()
+    assert profil["photo_profil"] == photo
+
+    r = client.put(f"/profil/{utilisatrice_id}", headers=ENTETES, json={"photo_profil": ""})
+    assert r.status_code == 200
+    assert client.get(f"/profil/{utilisatrice_id}", headers=ENTETES).json()["photo_profil"] == ""
+
+
 def test_articles_ajout_puis_lecture_roundtrip():
     client = TestClient(app)
     utilisatrice_id = _inscrire(client)

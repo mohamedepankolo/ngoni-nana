@@ -46,18 +46,16 @@ logger = logging.getLogger("ngoni_nana")
 TAILLE_MAX_AUDIO_OCTETS = 15 * 1024 * 1024  # 15 Mo
 
 # Message d'accueil : voix humaine réelle plutôt que le TTS synthétique, si
-# ce fichier local existe (2026-11-17, demande explicite - un des 5
-# enregistrements de l'équipe terrain couvrant les 9 choix du menu, bien
-# plus naturel qu'une synthèse, et sans le problème de vocabulaire bambara
-# non validé pour les items 4 à 8, voir messages_bambara.menu_principal).
-# Fichier dans ressource/ : jamais commité sur GitHub (voix de vraies
-# personnes, pas d'accord explicite pour une publication publique) - d'où
-# le repli silencieux sur le TTS si absent (ex. sur un autre poste), pas une
-# erreur. Choix du fichier à changer ici une fois l'équipe a écouté les 5 et
-# tranché (voir ressource/enregistrements_menu_bambara_2026-11-17/).
+# ce fichier local existe. Fichier dans ressource/ : jamais commité sur
+# GitHub (voix de vraies personnes, pas d'accord explicite pour une
+# publication publique) - d'où le repli silencieux sur le TTS si absent
+# (ex. sur un autre poste), pas une erreur.
+# accueil_v2.ogg (2026-12-06) remplace personne_1.ogg (2026-11-17, "pas trop
+# kiffé" - Mohamed) : nouvel enregistrement reçu par WhatsApp et préféré par
+# l'équipe (voir ressource/enregistrements_menu_bambara_2026-11-17/).
 CHEMIN_AUDIO_ACCUEIL_HUMAIN = (
     Path(__file__).resolve().parent.parent
-    / "ressource" / "enregistrements_menu_bambara_2026-11-17" / "personne_1.ogg"
+    / "ressource" / "enregistrements_menu_bambara_2026-11-17" / "accueil_v2.ogg"
 )
 
 
@@ -382,6 +380,10 @@ class ProfilRequete(BaseModel):
     besoin_financement_fcfa: int | None = None
     consentement_donnees: bool | None = None
     canal_contact_prefere: str | None = None
+    # Data URL (base64, deja compressee cote client) ou "" pour effacer la
+    # photo : contrairement aux autres champs, une chaine vide est une valeur
+    # valide ici (voir db.enregistrer_profil - seul None = non fourni).
+    photo_profil: str | None = None
 
 
 @app.put("/profil/{utilisatrice_id}", dependencies=[Depends(verifier_jeton)])

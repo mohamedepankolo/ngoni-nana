@@ -355,6 +355,20 @@ def test_enregistrer_profil_utilisatrice_inexistante_renvoie_none(bd):
     assert db.obtenir_profil(bd, 999_999) is None
 
 
+def test_photo_profil_suit_le_compte_pas_seulement_l_appareil(bd):
+    db.enregistrer_profil(bd, bd.utilisatrice_id, photo_profil="data:image/jpeg;base64,abc123")
+
+    assert db.obtenir_profil(bd, bd.utilisatrice_id)["photo_profil"] == "data:image/jpeg;base64,abc123"
+
+
+def test_photo_profil_chaine_vide_efface_la_photo(bd):
+    db.enregistrer_profil(bd, bd.utilisatrice_id, photo_profil="data:image/jpeg;base64,abc123")
+
+    db.enregistrer_profil(bd, bd.utilisatrice_id, photo_profil="")
+
+    assert db.obtenir_profil(bd, bd.utilisatrice_id)["photo_profil"] == ""
+
+
 def test_enregistrer_articles_cree_une_ligne_stock_a_zero_par_nom(bd):
     articles = db.enregistrer_articles(bd, bd.utilisatrice_id, ["Riz", "Mil", "Savon"])
 

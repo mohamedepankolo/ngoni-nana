@@ -20,7 +20,7 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, create_engine
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session as SessionSQLAlchemy, sessionmaker
 
 
@@ -91,6 +91,14 @@ class Utilisatrice(Base):
     consentement_donnees = Column(Boolean)
     consentement_date = Column(DateTime)
     canal_contact_prefere = Column(String)  # "whatsapp" | "sms" | "vocal"
+    # Photo de profil (data URL base64, deja compressee cote client avant
+    # envoi) : auparavant local-only (localStorage, un telephone precis),
+    # demande explicite de Mohamed (2026-12-06, "si je perds mon telephone...
+    # je recupere toutes mes infos en meme temps") de la faire suivre le
+    # compte comme le reste du profil. Text (pas String) : une data URL
+    # compressee fait typiquement quelques dizaines de Ko, au-dela de ce
+    # qu'une colonne VARCHAR classique est censee contenir.
+    photo_profil = Column(Text)
 
 
 class Transaction(Base):
@@ -276,6 +284,7 @@ def _migrer_colonnes_compte_reel(engine) -> None:
             "charges_mensuelles_texte": "VARCHAR", "besoin_financement_fcfa": "INTEGER",
             "consentement_donnees": "BOOLEAN", "consentement_date": "DATETIME",
             "canal_contact_prefere": "VARCHAR",
+            "photo_profil": "TEXT",
         }
         for nom_colonne, type_sql in colonnes_profil_entier.items():
             if nom_colonne not in colonnes:
@@ -366,7 +375,7 @@ CHAMPS_PROFIL = (
     "secteur_activite", "secteur_activite_autre",
     "anciennete_annees", "capital_fcfa", "chiffre_affaires_mensuel_estime_fcfa",
     "charges_mensuelles_texte", "besoin_financement_fcfa",
-    "consentement_donnees", "canal_contact_prefere",
+    "consentement_donnees", "canal_contact_prefere", "photo_profil",
 )
 
 
@@ -422,6 +431,7 @@ def obtenir_profil(db: SessionSQLAlchemy, utilisatrice_id: int) -> dict | None:
         "besoin_financement_fcfa": utilisatrice.besoin_financement_fcfa,
         "consentement_donnees": utilisatrice.consentement_donnees,
         "canal_contact_prefere": utilisatrice.canal_contact_prefere,
+        "photo_profil": utilisatrice.photo_profil,
     }
 
 

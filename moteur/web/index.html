@@ -1120,6 +1120,36 @@ function etatBouton(nom) {
   $("bouton").className = nom || "";
 }
 
+// Lecture du message vocal (accueil ou reponse), interruptible : avant,
+// l'appli attendait la fin de l'audio (onended) avant de reactiver les
+// icones, ce qui la figeait tout le temps que ca parlait. Ici, taper sur
+// une icone pendant la lecture coupe immediatement l'audio en cours
+// (arreterLectureCourante) avant de lancer sa propre action (demande
+// explicite de Mohamed, 2026-12-06). resoudreLectureCourante permet de
+// debloquer proprement l'await en cours plutot que de le laisser pendre
+// pour toujours quand on interrompt.
+let resoudreLectureCourante = null;
+function arreterLectureCourante() {
+  const lecteur = $("lecteur");
+  if (resoudreLectureCourante) {
+    const resoudre = resoudreLectureCourante;
+    resoudreLectureCourante = null;
+    resoudre();
+  }
+  if (!lecteur.paused) lecteur.pause();
+}
+function jouerAudioEtAttendre(base64, type) {
+  return new Promise((resoudre) => {
+    arreterLectureCourante();
+    const lecteur = $("lecteur");
+    resoudreLectureCourante = resoudre;
+    lecteur.src = `data:audio/${type};base64,${base64}`;
+    etatBouton("parle");
+    lecteur.onended = () => { resoudreLectureCourante = null; resoudre(); };
+    lecteur.play().catch(() => { resoudreLectureCourante = null; resoudre(); });
+  });
+}
+
 // Chemin de secours en cas d'echec (reseau, ASR, TTS, micro refuse...) :
 // contrairement a journal() (ecran reglage cache, jamais vu par
 // l'utilisatrice), ceci doit etre percu sans savoir lire : un son joue + le
@@ -1300,16 +1330,18 @@ async function nouvelleSession() {
   journal("Session " + sessionId + " demarree.");
   ajouterAuFil("N'GONI NANA", s.message);
   appliquerAttente(s.attente);
+  // Activees avant la lecture du message d'accueil (pas apres) : sinon
+  // l'appli restait figee sur les icones tout le temps que ca parlait au
+  // demarrage (demande explicite de Mohamed, 2026-12-06).
+  activerControles(true);
   if (s.audio_base64) {
-    const lecteur = $("lecteur");
-    lecteur.src = `data:audio/${s.type_audio};base64,${s.audio_base64}`;
-    etatBouton("parle");
-    await new Promise((r) => { lecteur.onended = r; lecteur.play().catch(r); });
+    await jouerAudioEtAttendre(s.audio_base64, s.type_audio);
     etatBouton("");
   }
 }
 
 async function commencerEnregistrement() {
+  arreterLectureCourante();
   if (!media) media = await navigator.mediaDevices.getUserMedia({ audio: true });
   morceaux = [];
   enregistreur = new MediaRecorder(media);
@@ -1339,10 +1371,8 @@ async function traiterReponseAgent(resultat, texteEnvoye) {
   await rafraichirCarteCapital();
 
   if (resultat.audio_base64) {
-    const lecteur = $("lecteur");
-    lecteur.src = `data:audio/${resultat.type_audio};base64,${resultat.audio_base64}`;
-    etatBouton("parle");
-    await new Promise((r) => { lecteur.onended = r; lecteur.play().catch(r); });
+    await jouerAudioEtAttendre(resultat.audio_base64, resultat.type_audio);
+    etatBouton("");
   }
 
   if (resultat.action === "fin_session" || resultat.action === "escalade_humaine") {
@@ -1359,6 +1389,7 @@ async function traiterReponseAgent(resultat, texteEnvoye) {
 }
 
 async function envoyerTour(blobAudio) {
+  arreterLectureCourante();
   etatBouton("traitement");
   activerControles(false);
   try {
@@ -1367,6 +1398,11 @@ async function envoyerTour(blobAudio) {
     donnees.append("utilisatrice_id", utilisatriceId);
     donnees.append("fichier", blobAudio, "tour.webm");
     const resultat = await appelApi("/call_audio", { methode: "POST", corps: donnees });
+    // Reactivees des ici, avant la lecture de l'audio de reponse : sinon
+    // les icones restaient figees tout le temps que ca parlait (voir
+    // jouerAudioEtAttendre, qui coupe cet audio si une autre icone est
+    // tapee pendant qu'il joue).
+    activerControles(true);
     await traiterReponseAgent(resultat);
   } catch (e) {
     await signalerErreur("Erreur : " + e.message);
@@ -1381,6 +1417,7 @@ async function envoyerTour(blobAudio) {
 // envoyé change (voir reconnaitre_choix_menu, dictionnaire_mots_cles.py,
 // pour le menu ; reconnaitre_confirmation pour le oui/non).
 async function envoyerTexteLibre(texte) {
+  arreterLectureCourante();
   etatBouton("traitement");
   activerControles(false);
   try {
@@ -1388,6 +1425,7 @@ async function envoyerTexteLibre(texte) {
       methode: "POST",
       corps: { session_id: sessionId, utilisatrice_id: utilisatriceId, texte: String(texte) },
     });
+    activerControles(true);
     await traiterReponseAgent(resultat, String(texte));
   } catch (e) {
     await signalerErreur("Erreur : " + e.message);
@@ -1573,6 +1611,13 @@ async function enregistrerNom() {
   profilNomActuel = complet;
   actualiserAffichageNom();
   basculerEditionNom(false);
+  // La salutation d'accueil (#enteteAccueil) lit nomUtilisatrice, pas
+  // profilNomActuel : sans ca, le nouveau nom restait affiche seulement dans
+  // Profil, l'accueil gardant l'ancien jusqu'a une reconnexion (bug reel
+  // signale par Mohamed, 2026-12-06).
+  nomUtilisatrice = complet;
+  localStorage.setItem("ngoni_utilisatrice_nom", nomUtilisatrice);
+  rafraichirSalutation();
 }
 
 // Secteur "Autre" : affiche le champ de precision seulement si choisi -
@@ -1652,6 +1697,12 @@ async function ouvrirProfil() {
     const profil = await appelApi(`/profil/${utilisatriceId}`, { methode: "GET" });
     profilNomActuel = profil.nom || "";
     actualiserAffichageNom();
+    // Resynchronise la photo depuis le serveur (ex. ajoutee depuis un autre
+    // telephone) : met a jour le cache local puis les deux affichages.
+    if (profil.photo_profil) localStorage.setItem("ngoni_profil_photo", profil.photo_profil);
+    else localStorage.removeItem("ngoni_profil_photo");
+    actualiserAffichagePhoto();
+    appliquerPhotoEntete();
     $("profilAge").value = profil.age ?? "";
     $("profilGenre").value = profil.genre || "";
     $("profilQuartier").value = profil.quartier || "";
@@ -1678,22 +1729,53 @@ async function ouvrirProfil() {
 
 function fermerProfilVue() { $("vueProfil").classList.remove("visible"); }
 
+// Reduit la photo avant envoi (demande explicite de Mohamed, 2026-12-06 :
+// la photo doit suivre le compte sur le serveur, pas juste ce telephone) -
+// une photo de camera brute (plusieurs Mo) serait trop lourde a stocker en
+// base et a renvoyer a chaque connexion sur un reseau lent. 480px/JPEG 0.75
+// suffit largement pour une icone ronde de profil.
+function _compresserPhoto(image, tailleMax = 480, qualite = 0.75) {
+  const ratio = Math.min(1, tailleMax / Math.max(image.width, image.height));
+  const toile = document.createElement("canvas");
+  toile.width = Math.round(image.width * ratio);
+  toile.height = Math.round(image.height * ratio);
+  toile.getContext("2d").drawImage(image, 0, 0, toile.width, toile.height);
+  return toile.toDataURL("image/jpeg", qualite);
+}
+
 function onPhotoChoisie(evenement) {
   const fichier = evenement.target.files[0];
   if (!fichier) return;
   const lecteur = new FileReader();
   lecteur.onload = () => {
-    localStorage.setItem("ngoni_profil_photo", lecteur.result);
-    actualiserAffichagePhoto();
-    appliquerPhotoEntete();
+    const image = new Image();
+    image.onload = async () => {
+      const dataUrl = _compresserPhoto(image);
+      localStorage.setItem("ngoni_profil_photo", dataUrl);
+      actualiserAffichagePhoto();
+      appliquerPhotoEntete();
+      try {
+        await appelApi(`/profil/${utilisatriceId}`, { methode: "PUT", corps: { photo_profil: dataUrl } });
+      } catch (e) {
+        $("profilMessage").textContent = "Photo gardee sur cet appareil, mais pas encore envoyee au serveur : " + e.message;
+      }
+    };
+    image.src = lecteur.result;
   };
   lecteur.readAsDataURL(fichier);
 }
 
-function supprimerPhoto() {
+async function supprimerPhoto() {
   localStorage.removeItem("ngoni_profil_photo");
   actualiserAffichagePhoto();
   appliquerPhotoEntete();
+  try {
+    // "" (pas null) : seule valeur qui efface reellement la colonne cote
+    // serveur, voir le commentaire sur ProfilRequete.photo_profil, api.py.
+    await appelApi(`/profil/${utilisatriceId}`, { methode: "PUT", corps: { photo_profil: "" } });
+  } catch (e) {
+    $("profilMessage").textContent = "Suppression locale uniquement, erreur serveur : " + e.message;
+  }
 }
 
 async function enregistrerProfil() {
@@ -1847,10 +1929,25 @@ function rafraichirSalutation() {
   $("entheteDate").textContent = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 }
 
+// Recupere la photo depuis le serveur si ce telephone ne l'a pas encore en
+// cache (ex. nouvelle connexion sur un autre appareil, voir commencer()) -
+// echec silencieux (hors-ligne, etc.) : garde alors l'etat local existant
+// plutot que de bloquer l'arrivee sur l'ecran d'accueil.
+async function _synchroniserPhotoSiAbsente() {
+  if (localStorage.getItem("ngoni_profil_photo")) return;
+  try {
+    const profil = await appelApi(`/profil/${utilisatriceId}`, { methode: "GET" });
+    if (profil.photo_profil) localStorage.setItem("ngoni_profil_photo", profil.photo_profil);
+  } catch (e) {
+    journal("Synchronisation photo ignoree : " + e.message);
+  }
+}
+
 async function commencer() {
   $("vueAccueil").style.display = "none";
   $("vuePrincipale").classList.add("visible");
   rafraichirSalutation();
+  await _synchroniserPhotoSiAbsente();
   appliquerPhotoEntete();
   await demarrer();
 }
