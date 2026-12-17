@@ -31,3 +31,8 @@ mobile_app/android/**/build/
 
 # Documents internes (workplan, transcriptions, plan d'action) : hors depot
 ressource/
+
+# Resultats des suites ai-sandbox-evals (clips audio, transcriptions) : gros
+# binaires locaux destines au Drive d'equipe (voir docs/TTS.md du repo
+# ai-sandbox-evals), pas au depot Git.
+runs/
