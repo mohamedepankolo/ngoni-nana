@@ -1,5 +1,29 @@
 # Comparaison de modèles ASR bambara (23/09/2026)
 
+## Mise à jour (04/12/2026) : RobotsMali/soloba-ctc-0.6b-v3, piste issue de la recherche NLP bambara
+
+Candidat identifié via une recherche sur l'état de l'art NLP bambara (voir
+`reports/NLP bambara modèles existants.md`) : dans un benchmark indépendant
+publié en février 2026 (37 modèles ASR bambara comparés, arXiv:2602.09785),
+`soloba-ctc-0.6b-v3` arrive légèrement devant `soloni-114m-tdt-ctc-v3` (déjà
+testé ci-dessous et battu par le modèle actuel). Testé avec le même protocole
+que les autres lignes de ce document (`tester_pipeline_complet.py`, mêmes
+60 phrases réelles vérifiées) :
+
+| | soloba-ctc-0.6b-v3 | soloni-be-kalan-v0 (actuel) |
+|---|---|---|
+| Intention correcte (bout en bout) | 75 % | **83 %** |
+| Montant exact (bout en bout) | 73 % | **76 %** |
+| Latence | 0,99 s | **0,29 s** |
+
+**Non retenu** : perd sur les trois critères (intention, montant, latence)
+malgré d'être 5x plus gros (0,6 Md vs 114M paramètres) et mieux classé sur le
+benchmark indépendant externe (qui teste sur un corpus différent, lu en
+conditions studio, sans passer par le moteur de décision du projet) — confirme
+que le classement d'un benchmark générique ne prédit pas la performance sur
+le pipeline complet réel de ce projet. Détail complet dans
+`results/pipeline_complet_soloba_v3.md`.
+
 ## Mise à jour (06/10/2026) : changement de modèle, RobotsMali/soloni-be-kalan-v0
 
 RobotsMali a publié un nouveau modèle début octobre 2026 (même architecture
