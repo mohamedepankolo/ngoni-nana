@@ -1617,6 +1617,9 @@ function remplirListe(conteneurId, items, construireItem) {
 
 async function ouvrirBilan() {
   if (!utilisatriceId) return;
+  // Meme principe qu'ouvrirFiches/ouvrirVideos/ouvrirProfil (signale 2026-12-18
+  // aussi pour le bouton "Bɛɛ" au-dessus de Fiches).
+  arreterLectureCourante();
   try {
     const bilan = await appelApi(`/bilan/${utilisatriceId}`, { methode: "GET" });
     $("bilanCapital").textContent = bilan.capital.toLocaleString("fr-FR") + " FCFA";
