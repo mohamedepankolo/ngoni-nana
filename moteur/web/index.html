@@ -415,21 +415,36 @@
   .carte-video img { width: 96px; height: 64px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
   .carte-video span { font-size: 14px; font-weight: 600; color: #2a2a2a; }
 
-  /* Lecteur plein ecran reutilise a la fois pour #vueVideos et pour la
-     proposition automatique (voir proposerVideoAccueil) - un seul <video>,
+  /* Lecteur reutilise a la fois pour #vueVideos (toujours en plein ecran,
+     classe .plein) et pour la proposition automatique (toujours en pop-up
+     centre, classe .popup, avec un bouton pour agrandir - demande explicite
+     de Mohamed, 2026-12-18 : "le seul endroit ou ca s'affiche en mode
+     grand" doit etre un choix volontaire depuis la liste). Un seul <video>,
      la source chargee seulement a l'ouverture pour ne rien telecharger tant
-     que personne n'a demande a voir une video (souci explicite de poids/
-     vitesse de chargement, 2026-12-18). */
+     que personne n'a demande une video. */
   #overlayLecteurVideo {
-    display: none; position: fixed; inset: 0; z-index: 30; background: #000;
+    display: none; position: fixed; inset: 0; z-index: 30;
     align-items: center; justify-content: center;
   }
   #overlayLecteurVideo.visible { display: flex; }
-  #overlayLecteurVideo video { width: 100%; max-height: 100%; }
-  #fermerLecteurVideo {
-    position: absolute; top: 16px; right: 16px; z-index: 31; background: rgba(0,0,0,0.5); color: #fff;
-    border: none; border-radius: 50%; width: 34px; height: 34px; font-size: 20px; line-height: 1;
+  #overlayLecteurVideo.plein { background: #000; }
+  #overlayLecteurVideo.popup { background: rgba(0,0,0,0.6); }
+  .lecteur-video-cadre { position: relative; }
+  #overlayLecteurVideo.plein .lecteur-video-cadre { width: 100%; height: 100%; display: flex; align-items: center; }
+  #overlayLecteurVideo.popup .lecteur-video-cadre {
+    width: 86%; max-width: 420px; border-radius: 14px; overflow: hidden;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.45); background: #000;
   }
+  #overlayLecteurVideo video { width: 100%; display: block; }
+  #overlayLecteurVideo.plein video { max-height: 100%; }
+  #fermerLecteurVideo, #agrandirLecteurVideo {
+    position: absolute; top: 10px; z-index: 31; background: rgba(0,0,0,0.5); color: #fff;
+    border: none; border-radius: 50%; width: 32px; height: 32px; font-size: 18px; line-height: 1;
+  }
+  #fermerLecteurVideo { right: 10px; }
+  #agrandirLecteurVideo { right: 50px; font-size: 15px; }
+  /* Agrandir n'a de sens qu'en pop-up : deja plein ecran sinon. */
+  #overlayLecteurVideo.plein #agrandirLecteurVideo { display: none; }
 
   /* ---------- Vue profil ---------- */
   /* Champs du document MODULE 0 (transmis par Mohamed, 2026-11-30) : vrai
@@ -870,8 +885,11 @@
 
 <!-- Voir le commentaire sur #overlayLecteurVideo dans <style>. -->
 <div id="overlayLecteurVideo">
-  <button id="fermerLecteurVideo" onclick="fermerLecteurVideo()" aria-label="Fermer">×</button>
-  <video id="lecteurVideo" playsinline controls></video>
+  <div class="lecteur-video-cadre">
+    <video id="lecteurVideo" playsinline controls></video>
+    <button id="agrandirLecteurVideo" onclick="agrandirLecteurVideo()" aria-label="Agrandir">⤢</button>
+    <button id="fermerLecteurVideo" onclick="fermerLecteurVideo()" aria-label="Fermer">×</button>
+  </div>
 </div>
 
 <!-- Voir le commentaire sur #vueProfil dans <style>. -->
@@ -1618,7 +1636,7 @@ function ouvrirVideos() {
   CATALOGUE_VIDEOS.forEach((video) => {
     const carte = document.createElement("button");
     carte.className = "carte-video";
-    carte.onclick = () => lireVideo(video, true);
+    carte.onclick = () => lireVideo(video, true, true);
     carte.innerHTML = `<img src="${video.vignette}" alt=""><span>${video.titre}</span>`;
     conteneur.appendChild(carte);
   });
@@ -1626,24 +1644,35 @@ function ouvrirVideos() {
 }
 function fermerVideosVue() { $("vueVideos").classList.remove("visible"); }
 
-// Lecteur plein ecran unique (voir le commentaire sur #overlayLecteurVideo
-// dans <style>) : la source n'est posee qu'a l'ouverture, jamais au
-// chargement de la page, pour ne rien telecharger tant que personne n'a
-// demande une video.
-function lireVideo(video, autoplay) {
+// Lecteur unique (voir le commentaire sur #overlayLecteurVideo dans
+// <style>) : la source n'est posee qu'a l'ouverture, jamais au chargement
+// de la page, pour ne rien telecharger tant que personne n'a demande une
+// video. pleinEcran=true (choix volontaire depuis #vueVideos) affiche en
+// plein ecran noir ; pleinEcran=false (proposition automatique) affiche en
+// pop-up centre, avec un bouton pour agrandir (demande explicite de
+// Mohamed, 2026-12-18).
+function lireVideo(video, autoplay, pleinEcran) {
   const lecteur = $("lecteurVideo");
   lecteur.poster = video.vignette;
   lecteur.src = video.fichier;
   lecteur.currentTime = 0;
-  $("overlayLecteurVideo").classList.add("visible");
+  const overlay = $("overlayLecteurVideo");
+  overlay.classList.remove("plein", "popup");
+  overlay.classList.add(pleinEcran ? "plein" : "popup");
+  overlay.classList.add("visible");
   if (autoplay) lecteur.play().catch(() => {});
+}
+function agrandirLecteurVideo() {
+  const overlay = $("overlayLecteurVideo");
+  overlay.classList.remove("popup");
+  overlay.classList.add("plein");
 }
 function fermerLecteurVideo() {
   const lecteur = $("lecteurVideo");
   lecteur.pause();
   lecteur.removeAttribute("src");
   lecteur.load();
-  $("overlayLecteurVideo").classList.remove("visible");
+  $("overlayLecteurVideo").classList.remove("visible", "plein", "popup");
 }
 
 // Propose automatiquement la premiere video, mais seulement a des moments
@@ -1655,7 +1684,7 @@ function fermerLecteurVideo() {
 // Mohamed, 2026-12-18 : "pas a chaque ouverture, sinon c'est pas
 // interessant").
 function proposerVideoAccueil() {
-  if (CATALOGUE_VIDEOS.length) lireVideo(CATALOGUE_VIDEOS[0], true);
+  if (CATALOGUE_VIDEOS.length) lireVideo(CATALOGUE_VIDEOS[0], true, false);
 }
 
 // --- Profil (demande explicite, 2026-11-30 : champs choisis par Mohamed
