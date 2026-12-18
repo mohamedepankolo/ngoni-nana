@@ -1636,6 +1636,10 @@ function fermerFichesVue() { $("vueFiches").classList.remove("visible"); }
 // --- Videos (voir le commentaire sur #vueVideos dans <style>) ---
 
 function ouvrirVideos() {
+  // Le message vocal d'accueil (menu "1, 2, 3...") et une video ne doivent
+  // jamais jouer en meme temps (signale 2026-12-18) - coupe des l'ouverture
+  // de l'ecran, pas seulement au lancement d'une video.
+  arreterLectureCourante();
   const conteneur = $("listeVideos");
   conteneur.innerHTML = "";
   CATALOGUE_VIDEOS.forEach((video) => {
@@ -1657,6 +1661,9 @@ function fermerVideosVue() { $("vueVideos").classList.remove("visible"); }
 // pop-up centre, avec un bouton pour agrandir (demande explicite de
 // Mohamed, 2026-12-18).
 function lireVideo(video, autoplay, pleinEcran) {
+  // Couvre aussi le declenchement automatique (proposerVideoAccueil), ou
+  // #vueVideos n'est jamais ouvert - voir le commentaire sur ouvrirVideos.
+  arreterLectureCourante();
   const lecteur = $("lecteurVideo");
   lecteur.poster = video.vignette;
   lecteur.src = video.fichier;
@@ -1834,6 +1841,9 @@ function _champNombre(id) {
 }
 
 async function ouvrirProfil() {
+  // Le message vocal d'accueil ne doit pas continuer a parler pendant que
+  // l'utilisatrice est sur l'ecran Profil (signale 2026-12-18).
+  arreterLectureCourante();
   actualiserAffichagePhoto();
   basculerEditionNom(false);
   $("profilMessage").textContent = "Chargement...";
@@ -2275,6 +2285,9 @@ async function utiliserCompteTest() {
 // plusieurs utilisatrices (demande implicite : "on va utiliser les noms
 // des personnes", 2026-11-30) - n'efface que l'identite.
 function seDeconnecter() {
+  // Pareil qu'ouvrirProfil/ouvrirVideos : ne doit pas laisser le message
+  // vocal continuer a parler une fois deconnectee (signale 2026-12-18).
+  arreterLectureCourante();
   localStorage.removeItem("ngoni_utilisatrice_id");
   localStorage.removeItem("ngoni_utilisatrice_nom");
   utilisatriceId = null;
