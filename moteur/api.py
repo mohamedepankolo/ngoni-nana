@@ -640,6 +640,41 @@ def fiche_sfd(utilisatrice_id: int):
         return _pdf(fiches.generer_pdf_sfd(bd, utilisatrice_id), "suivi_sfd.pdf")
 
 
+# --- Aperçu des fiches (bouton "Voir", demande explicite de Mohamed,
+# 2026-12-18 : afficher un aperçu dans l'application avant de générer le
+# PDF) - mêmes données que les routes PDF ci-dessus, en JSON plutôt qu'en
+# PDF (voir fiches.donnees_* et moteur/web/index.html, #overlayApercuFiche).
+
+@app.get("/fiches/apercu/journal/{utilisatrice_id}", dependencies=[Depends(verifier_jeton)])
+def apercu_journal(utilisatrice_id: int):
+    with _SessionLocal() as bd:
+        return fiches.donnees_journal(bd, utilisatrice_id)
+
+
+@app.get("/fiches/apercu/vente_credit/{utilisatrice_id}", dependencies=[Depends(verifier_jeton)])
+def apercu_vente_credit(utilisatrice_id: int, nom_client: str):
+    with _SessionLocal() as bd:
+        return fiches.donnees_vente_credit(bd, utilisatrice_id, nom_client)
+
+
+@app.get("/fiches/apercu/achat_credit/{utilisatrice_id}", dependencies=[Depends(verifier_jeton)])
+def apercu_achat_credit(utilisatrice_id: int, nom_fournisseur: str):
+    with _SessionLocal() as bd:
+        return fiches.donnees_achat_credit(bd, utilisatrice_id, nom_fournisseur)
+
+
+@app.get("/fiches/apercu/carte_stock/{utilisatrice_id}", dependencies=[Depends(verifier_jeton)])
+def apercu_carte_stock(utilisatrice_id: int, article: str):
+    with _SessionLocal() as bd:
+        return fiches.donnees_carte_stock(bd, utilisatrice_id, article)
+
+
+@app.get("/fiches/apercu/sfd/{utilisatrice_id}", dependencies=[Depends(verifier_jeton)])
+def apercu_sfd(utilisatrice_id: int):
+    with _SessionLocal() as bd:
+        return fiches.donnees_sfd(bd, utilisatrice_id)
+
+
 class SmsRequete(BaseModel):
     utilisatrice_id: int
     message: str

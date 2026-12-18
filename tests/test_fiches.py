@@ -89,3 +89,30 @@ def test_generer_pdf_sfd_sans_declaration(bd):
     """Aucun prêt déclaré : la fiche doit quand même se générer (échéancier vide)."""
     contenu = fiches.generer_pdf_sfd(bd, bd.utilisatrice_id)
     assert _est_un_pdf_valide(contenu)
+
+
+def test_donnees_journal(bd):
+    """Les donnees_* (bouton "Voir") doivent refleter les memes lignes que le PDF."""
+    db.enregistrer_transaction(bd, utilisatrice_id=bd.utilisatrice_id, type_="vente",
+                                champs={"article": "mil", "quantite": 2, "montant_fcfa": 10_000})
+
+    d = fiches.donnees_journal(bd, bd.utilisatrice_id)
+    assert d["titre"] == "Journal"
+    assert d["colonnes"] == ["Date", "N° Pièce", "Libellé", "Recettes", "Dépenses", "Solde"]
+    assert len(d["lignes"]) == 1
+    assert d["lignes"][0][2] == "mil"
+
+
+def test_donnees_journal_sans_transaction(bd):
+    d = fiches.donnees_journal(bd, bd.utilisatrice_id)
+    assert d["lignes"] == []
+
+
+def test_donnees_sfd(bd):
+    db.declarer_pret_sfd(bd, utilisatrice_id=bd.utilisatrice_id, nom_sfd="soro",
+                          montant_total_fcfa=25_000, duree_mois=6, echeance_mensuelle_fcfa=5_000)
+
+    d = fiches.donnees_sfd(bd, bd.utilisatrice_id)
+    assert d["titre"] == "Fiche 5 : Suivi des remboursements SFD"
+    assert any("soro" in ligne for ligne in d["lignes_entete"])
+    assert len(d["lignes"]) == 6

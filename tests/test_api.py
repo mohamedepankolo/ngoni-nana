@@ -246,6 +246,27 @@ def test_fiches_generent_des_pdf_valides():
         assert "attachment" in r.headers["content-disposition"]
         assert r.content.startswith(b"%PDF")
 
+    routes_apercu = [
+        f"/fiches/apercu/journal/{u.id}",
+        f"/fiches/apercu/vente_credit/{u.id}?nom_client=mariam",
+        f"/fiches/apercu/achat_credit/{u.id}?nom_fournisseur=fanta",
+        f"/fiches/apercu/carte_stock/{u.id}?article=riz",
+        f"/fiches/apercu/sfd/{u.id}",
+    ]
+    for route in routes_apercu:
+        r = client.get(route, headers=ENTETES)
+        assert r.status_code == 200, route
+        corps = r.json()
+        assert corps["titre"]
+        assert corps["colonnes"]
+        assert len(corps["lignes"]) >= 1, route
+
+
+def test_fiche_apercu_refuse_sans_jeton():
+    client = TestClient(app)
+    r = client.get("/fiches/apercu/journal/1")
+    assert r.status_code == 401
+
 
 def test_fiches_disponibles_liste_les_tiers_connus():
     client = TestClient(app)

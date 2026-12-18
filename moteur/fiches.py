@@ -65,7 +65,19 @@ def _fcfa(montant) -> str:
     return f"{montant:,}".replace(",", " ") if montant not in (None, "") else ""
 
 
-def generer_pdf_journal(bd, utilisatrice_id: int) -> bytes:
+def _donnees(titre: str, lignes_entete: list[str], colonnes: list[str], lignes: list[list[str]]) -> dict:
+    """Enveloppe commune aux `donnees_*` : mêmes 4 éléments que `_rendre`,
+
+    mais sous forme de dict JSON-sérialisable - consommé soit par `_rendre`
+    (PDF à télécharger), soit tel quel par la route API d'aperçu (bouton
+    "Voir", demande explicite de Mohamed, 2026-12-18 : afficher la fiche
+    dans l'application avant de la générer, sans dupliquer la logique de
+    lecture des données entre les deux usages).
+    """
+    return {"titre": titre, "lignes_entete": lignes_entete, "colonnes": colonnes, "lignes": lignes}
+
+
+def donnees_journal(bd, utilisatrice_id: int) -> dict:
     """Fiche "Journal" (cashbook) : tout l'historique vente/dépense, solde
 
     cumulatif calculé ici (part de 0, pas du capital initial - la fiche
@@ -86,10 +98,10 @@ def generer_pdf_journal(bd, utilisatrice_id: int) -> bytes:
             _fcfa(depense),
             _fcfa(solde),
         ])
-    return _rendre("Journal", [], ["Date", "N° Pièce", "Libellé", "Recettes", "Dépenses", "Solde"], lignes)
+    return _donnees("Journal", [], ["Date", "N° Pièce", "Libellé", "Recettes", "Dépenses", "Solde"], lignes)
 
 
-def generer_pdf_vente_credit(bd, utilisatrice_id: int, nom_client: str) -> bytes:
+def donnees_vente_credit(bd, utilisatrice_id: int, nom_client: str) -> dict:
     """Fiche 11 "Ventes à Crédit", pour un client donné."""
     mouvements = db.ligne_mouvements_client(bd, utilisatrice_id, nom_client)
     lignes = []
@@ -103,11 +115,11 @@ def generer_pdf_vente_credit(bd, utilisatrice_id: int, nom_client: str) -> bytes
             _fcfa(m.montant_fcfa) if m.est_un_paiement else "",
             _fcfa(reste),
         ])
-    return _rendre("Fiche 11 : Ventes à Crédit", [f"Nom du client : {nom_client}"],
-                    ["Date", "Détails", "Valeur de la vente", "Montant payé", "Reste à payer"], lignes)
+    return _donnees("Fiche 11 : Ventes à Crédit", [f"Nom du client : {nom_client}"],
+                     ["Date", "Détails", "Valeur de la vente", "Montant payé", "Reste à payer"], lignes)
 
 
-def generer_pdf_achat_credit(bd, utilisatrice_id: int, nom_fournisseur: str) -> bytes:
+def donnees_achat_credit(bd, utilisatrice_id: int, nom_fournisseur: str) -> dict:
     """Fiche 12 "Achats à Crédit", pour un fournisseur donné."""
     mouvements = db.ligne_mouvements_fournisseur(bd, utilisatrice_id, nom_fournisseur)
     lignes = []
@@ -121,11 +133,11 @@ def generer_pdf_achat_credit(bd, utilisatrice_id: int, nom_fournisseur: str) -> 
             _fcfa(m.montant_fcfa) if m.est_un_paiement else "",
             _fcfa(reste),
         ])
-    return _rendre("Fiche 12 : Achats à Crédit", [f"Nom du fournisseur : {nom_fournisseur}"],
-                    ["Date", "Détails", "Montant Crédit", "Montant Payé", "Reste à payer"], lignes)
+    return _donnees("Fiche 12 : Achats à Crédit", [f"Nom du fournisseur : {nom_fournisseur}"],
+                     ["Date", "Détails", "Montant Crédit", "Montant Payé", "Reste à payer"], lignes)
 
 
-def generer_pdf_carte_stock(bd, utilisatrice_id: int, article: str) -> bytes:
+def donnees_carte_stock(bd, utilisatrice_id: int, article: str) -> dict:
     """Carte/Fiche de stock, pour un article donné.
 
     "Numéro de bon" : aucune donnée source dans ce projet (pas de workflow
@@ -144,11 +156,11 @@ def generer_pdf_carte_stock(bd, utilisatrice_id: int, article: str) -> bytes:
             str(m.quantite_sortie or ""),
             str(solde),
         ])
-    return _rendre("Carte de stock", [f"Article : {article}"],
-                    ["Date", "Numéro de bon", "Entrée", "Sortie", "Stock (restant)"], lignes)
+    return _donnees("Carte de stock", [f"Article : {article}"],
+                     ["Date", "Numéro de bon", "Entrée", "Sortie", "Stock (restant)"], lignes)
 
 
-def generer_pdf_sfd(bd, utilisatrice_id: int) -> bytes:
+def donnees_sfd(bd, utilisatrice_id: int) -> dict:
     """Fiche 5 "Suivi des remboursements SFD".
 
     "N° reçu SFD" : aucune donnée source dans ce projet (pas de numérotation
@@ -173,5 +185,30 @@ def generer_pdf_sfd(bd, utilisatrice_id: int) -> bytes:
             _fcfa(e.montant_paye),
             "-",
         ])
-    return _rendre("Fiche 5 : Suivi des remboursements SFD", en_tete,
-                    ["N°", "Date prévue", "Montant prévu", "Date réelle", "Montant payé", "N° reçu SFD"], lignes)
+    return _donnees("Fiche 5 : Suivi des remboursements SFD", en_tete,
+                     ["N°", "Date prévue", "Montant prévu", "Date réelle", "Montant payé", "N° reçu SFD"], lignes)
+
+
+def generer_pdf_journal(bd, utilisatrice_id: int) -> bytes:
+    d = donnees_journal(bd, utilisatrice_id)
+    return _rendre(d["titre"], d["lignes_entete"], d["colonnes"], d["lignes"])
+
+
+def generer_pdf_vente_credit(bd, utilisatrice_id: int, nom_client: str) -> bytes:
+    d = donnees_vente_credit(bd, utilisatrice_id, nom_client)
+    return _rendre(d["titre"], d["lignes_entete"], d["colonnes"], d["lignes"])
+
+
+def generer_pdf_achat_credit(bd, utilisatrice_id: int, nom_fournisseur: str) -> bytes:
+    d = donnees_achat_credit(bd, utilisatrice_id, nom_fournisseur)
+    return _rendre(d["titre"], d["lignes_entete"], d["colonnes"], d["lignes"])
+
+
+def generer_pdf_carte_stock(bd, utilisatrice_id: int, article: str) -> bytes:
+    d = donnees_carte_stock(bd, utilisatrice_id, article)
+    return _rendre(d["titre"], d["lignes_entete"], d["colonnes"], d["lignes"])
+
+
+def generer_pdf_sfd(bd, utilisatrice_id: int) -> bytes:
+    d = donnees_sfd(bd, utilisatrice_id)
+    return _rendre(d["titre"], d["lignes_entete"], d["colonnes"], d["lignes"])
