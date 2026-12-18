@@ -118,6 +118,7 @@
   #enteteAccueil .entete-videos {
     background: #fff; color: #B8541F; font-weight: 500; font-size: 12px;
     border-radius: 14px; padding: 4px 10px; white-space: nowrap;
+    border: none; cursor: pointer;
   }
   #enteteAccueil .icone-profil {
     width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.7);
@@ -395,6 +396,41 @@
   #vueFiches .carte p { font-size: 12px; color: #888; margin: 0 0 10px; }
   #fermerFiches { position: absolute; top: 16px; right: 16px; background: none; border: none; font-size: 22px; }
 
+  /* ---------- Vue videos (demande explicite de Mohamed, 2026-12-18 :
+     plusieurs videos titrees, hebergees hors du depot sur le serveur - voir
+     CATALOGUE_VIDEOS et /media/ dans la config nginx) : meme structure que
+     #vueFiches. ---------- */
+  #vueVideos {
+    display: none; position: fixed; inset: 0; z-index: 20; overflow-y: auto; padding: 24px 20px; background: #faf7f2;
+  }
+  #vueVideos.visible { display: block; }
+  #vueVideos h2 { font-size: 15px; color: #666; font-weight: 500; margin: 0 0 16px; }
+  #fermerVideos { position: absolute; top: 16px; right: 16px; background: none; border: none; font-size: 22px; }
+  #listeVideos { display: flex; flex-direction: column; gap: 12px; }
+  .carte-video {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    background: #fff; border: none; border-radius: 12px; padding: 10px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08); cursor: pointer;
+  }
+  .carte-video img { width: 96px; height: 64px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+  .carte-video span { font-size: 14px; font-weight: 600; color: #2a2a2a; }
+
+  /* Lecteur plein ecran reutilise a la fois pour #vueVideos et pour la
+     proposition automatique (voir proposerVideoAccueil) - un seul <video>,
+     la source chargee seulement a l'ouverture pour ne rien telecharger tant
+     que personne n'a demande a voir une video (souci explicite de poids/
+     vitesse de chargement, 2026-12-18). */
+  #overlayLecteurVideo {
+    display: none; position: fixed; inset: 0; z-index: 30; background: #000;
+    align-items: center; justify-content: center;
+  }
+  #overlayLecteurVideo.visible { display: flex; }
+  #overlayLecteurVideo video { width: 100%; max-height: 100%; }
+  #fermerLecteurVideo {
+    position: absolute; top: 16px; right: 16px; z-index: 31; background: rgba(0,0,0,0.5); color: #fff;
+    border: none; border-radius: 50%; width: 34px; height: 34px; font-size: 20px; line-height: 1;
+  }
+
   /* ---------- Vue profil ---------- */
   /* Champs du document MODULE 0 (transmis par Mohamed, 2026-11-30) : vrai
      back-end (voir PUT/GET /profil/{id}, api.py) - remplace l'ancienne
@@ -585,10 +621,10 @@
         <div class="entete-salutation" id="entheteSalutation">—</div>
         <div class="entete-date" id="entheteDate"></div>
       </div>
-      <!-- Pas encore cablee (demande explicite, 2026-11-29 : "ajoute quand
-           meme meme si en cliquant on va rien voir", a brancher plus tard
-           sur de vraies videos de formation). -->
-      <span class="entete-videos">Vidéos ▶</span>
+      <!-- Cablee sur #vueVideos le 2026-12-18 (voir son commentaire dans
+           <style>) : liste de vraies videos de formation/demo, hebergees
+           hors du depot sur le serveur (voir CATALOGUE_VIDEOS plus bas). -->
+      <button class="entete-videos" onclick="ouvrirVideos()">Vidéos ▶</button>
     </div>
   </div>
 
@@ -823,6 +859,19 @@
     <p>Crédit microfinance en cours (item 10-12 du menu).</p>
     <button onclick="genererFiche('/fiches/sfd/' + utilisatriceId, 'suivi_sfd.pdf')">Générer</button>
   </div>
+</div>
+
+<!-- Voir le commentaire sur #vueVideos dans <style>. -->
+<div id="vueVideos">
+  <button id="fermerVideos" onclick="fermerVideosVue()">×</button>
+  <h2>Vidéos</h2>
+  <div id="listeVideos"></div>
+</div>
+
+<!-- Voir le commentaire sur #overlayLecteurVideo dans <style>. -->
+<div id="overlayLecteurVideo">
+  <button id="fermerLecteurVideo" onclick="fermerLecteurVideo()" aria-label="Fermer">×</button>
+  <video id="lecteurVideo" playsinline controls></video>
 </div>
 
 <!-- Voir le commentaire sur #vueProfil dans <style>. -->
@@ -1083,6 +1132,20 @@ const jeton = "f1c5b503e6504fab925472d88ecd5dcd6a9f790cf4af6732";
 // Origine complete necessaire : la page est embarquee localement dans
 // l'appli mobile (Capacitor), donc "/session" seul ne pointerait nulle part.
 const serveur = "https://ngoninana.abic-dioila.com";
+
+// Catalogue des videos (bouton "Vidéos ▶" de l'en-tete, voir #vueVideos) -
+// fichiers hebergent sur le serveur hors du depot (voir /opt/ngoni-nana-media
+// et la regle nginx /media/, 2026-12-18) pour pouvoir changer/ajouter une
+// video sans reconstruire l'appli. A completer au fur et a mesure.
+const CATALOGUE_VIDEOS = [
+  {
+    id: "video1",
+    titre: "Pourquoi utiliser N'GONI NANA",
+    fichier: serveur + "/media/videos/video1.mp4",
+    vignette: serveur + "/media/videos/video1.jpg",
+  },
+];
+
 // Compte reel (connexion/inscription, voir #vueAuth) : utilisatriceId et
 // nomUtilisatrice sont restaures depuis localStorage au chargement (voir
 // plus bas) pour ne pas redemander les identifiants a chaque ouverture de
@@ -1546,6 +1609,54 @@ async function ouvrirFiches() {
   }
 }
 function fermerFichesVue() { $("vueFiches").classList.remove("visible"); }
+
+// --- Videos (voir le commentaire sur #vueVideos dans <style>) ---
+
+function ouvrirVideos() {
+  const conteneur = $("listeVideos");
+  conteneur.innerHTML = "";
+  CATALOGUE_VIDEOS.forEach((video) => {
+    const carte = document.createElement("button");
+    carte.className = "carte-video";
+    carte.onclick = () => lireVideo(video, true);
+    carte.innerHTML = `<img src="${video.vignette}" alt=""><span>${video.titre}</span>`;
+    conteneur.appendChild(carte);
+  });
+  $("vueVideos").classList.add("visible");
+}
+function fermerVideosVue() { $("vueVideos").classList.remove("visible"); }
+
+// Lecteur plein ecran unique (voir le commentaire sur #overlayLecteurVideo
+// dans <style>) : la source n'est posee qu'a l'ouverture, jamais au
+// chargement de la page, pour ne rien telecharger tant que personne n'a
+// demande une video.
+function lireVideo(video, autoplay) {
+  const lecteur = $("lecteurVideo");
+  lecteur.poster = video.vignette;
+  lecteur.src = video.fichier;
+  lecteur.currentTime = 0;
+  $("overlayLecteurVideo").classList.add("visible");
+  if (autoplay) lecteur.play().catch(() => {});
+}
+function fermerLecteurVideo() {
+  const lecteur = $("lecteurVideo");
+  lecteur.pause();
+  lecteur.removeAttribute("src");
+  lecteur.load();
+  $("overlayLecteurVideo").classList.remove("visible");
+}
+
+// Propose automatiquement la premiere video, mais seulement a des moments
+// precis - juste apres l'inscription (voir terminerOnboarding) et juste
+// apres une vraie reconnexion (voir envoyerConnexion) - jamais a une simple
+// reouverture de l'appli avec une session deja enregistree (voir plus bas,
+// "Restaure une identite deja enregistree"), ni depuis le Compte de test
+// utilise pour les essais repetes de l'equipe (demande explicite de
+// Mohamed, 2026-12-18 : "pas a chaque ouverture, sinon c'est pas
+// interessant").
+function proposerVideoAccueil() {
+  if (CATALOGUE_VIDEOS.length) lireVideo(CATALOGUE_VIDEOS[0], true);
+}
 
 // --- Profil (demande explicite, 2026-11-30 : champs choisis par Mohamed
 // pour le design, a envoyer a l'equipe - voir le commentaire sur #vueProfil
@@ -2043,6 +2154,7 @@ function passerEtapeOnboarding() {
 function terminerOnboarding() {
   $("vueOnboarding").classList.remove("visible");
   $("vueAccueil").style.display = "flex";
+  proposerVideoAccueil();
 }
 
 // ---------- Connexion / inscription (voir #vueAuth, et le commentaire sur
@@ -2089,6 +2201,7 @@ async function envoyerConnexion() {
   try {
     const reponse = await appelApi("/connexion", { methode: "POST", corps: { telephone, code_pin } });
     _entrerDansLApp(reponse.utilisatrice_id, reponse.nom);
+    proposerVideoAccueil();
   } catch (e) {
     $("authErreur").textContent = "Numéro ou code PIN incorrect.";
   }
