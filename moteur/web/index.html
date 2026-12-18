@@ -869,8 +869,8 @@
     <h3>Journal</h3>
     <p>Tout l'historique vente/dépense.</p>
     <div class="boutons">
-      <button class="bouton-voir" onclick="voirFiche('/fiches/apercu/journal/' + utilisatriceId)">Voir</button>
-      <button class="bouton-generer" onclick="genererFiche('/fiches/journal/' + utilisatriceId, 'journal.pdf')">Générer</button>
+      <button class="bouton-voir" onclick="voirFiche('/fiches/apercu/journal/' + utilisatriceId)">👁 Voir</button>
+      <button class="bouton-generer" onclick="genererFiche('/fiches/journal/' + utilisatriceId, 'journal.pdf')">📄 Générer</button>
     </div>
   </div>
 
@@ -879,8 +879,8 @@
     <p>Par client.</p>
     <select id="ficheSelectClient"></select>
     <div class="boutons">
-      <button class="bouton-voir" onclick="voirFicheAvecSelection('ficheSelectClient', '/fiches/apercu/vente_credit/' + utilisatriceId + '?nom_client=')">Voir</button>
-      <button class="bouton-generer" onclick="genererFicheAvecSelection('ficheSelectClient', '/fiches/vente_credit/' + utilisatriceId + '?nom_client=', 'ventes_a_credit.pdf')">Générer</button>
+      <button class="bouton-voir" onclick="voirFicheAvecSelection('ficheSelectClient', '/fiches/apercu/vente_credit/' + utilisatriceId + '?nom_client=')">👁 Voir</button>
+      <button class="bouton-generer" onclick="genererFicheAvecSelection('ficheSelectClient', '/fiches/vente_credit/' + utilisatriceId + '?nom_client=', 'ventes_a_credit.pdf')">📄 Générer</button>
     </div>
   </div>
 
@@ -889,8 +889,8 @@
     <p>Par fournisseur.</p>
     <select id="ficheSelectFournisseur"></select>
     <div class="boutons">
-      <button class="bouton-voir" onclick="voirFicheAvecSelection('ficheSelectFournisseur', '/fiches/apercu/achat_credit/' + utilisatriceId + '?nom_fournisseur=')">Voir</button>
-      <button class="bouton-generer" onclick="genererFicheAvecSelection('ficheSelectFournisseur', '/fiches/achat_credit/' + utilisatriceId + '?nom_fournisseur=', 'achats_a_credit.pdf')">Générer</button>
+      <button class="bouton-voir" onclick="voirFicheAvecSelection('ficheSelectFournisseur', '/fiches/apercu/achat_credit/' + utilisatriceId + '?nom_fournisseur=')">👁 Voir</button>
+      <button class="bouton-generer" onclick="genererFicheAvecSelection('ficheSelectFournisseur', '/fiches/achat_credit/' + utilisatriceId + '?nom_fournisseur=', 'achats_a_credit.pdf')">📄 Générer</button>
     </div>
   </div>
 
@@ -899,8 +899,8 @@
     <p>Par article.</p>
     <select id="ficheSelectArticle"></select>
     <div class="boutons">
-      <button class="bouton-voir" onclick="voirFicheAvecSelection('ficheSelectArticle', '/fiches/apercu/carte_stock/' + utilisatriceId + '?article=')">Voir</button>
-      <button class="bouton-generer" onclick="genererFicheAvecSelection('ficheSelectArticle', '/fiches/carte_stock/' + utilisatriceId + '?article=', 'carte_de_stock.pdf')">Générer</button>
+      <button class="bouton-voir" onclick="voirFicheAvecSelection('ficheSelectArticle', '/fiches/apercu/carte_stock/' + utilisatriceId + '?article=')">👁 Voir</button>
+      <button class="bouton-generer" onclick="genererFicheAvecSelection('ficheSelectArticle', '/fiches/carte_stock/' + utilisatriceId + '?article=', 'carte_de_stock.pdf')">📄 Générer</button>
     </div>
   </div>
 
@@ -908,8 +908,8 @@
     <h3>Suivi SFD</h3>
     <p>Crédit microfinance en cours (item 10-12 du menu).</p>
     <div class="boutons">
-      <button class="bouton-voir" onclick="voirFiche('/fiches/apercu/sfd/' + utilisatriceId)">Voir</button>
-      <button class="bouton-generer" onclick="genererFiche('/fiches/sfd/' + utilisatriceId, 'suivi_sfd.pdf')">Générer</button>
+      <button class="bouton-voir" onclick="voirFiche('/fiches/apercu/sfd/' + utilisatriceId)">👁 Voir</button>
+      <button class="bouton-generer" onclick="genererFiche('/fiches/sfd/' + utilisatriceId, 'suivi_sfd.pdf')">📄 Générer</button>
     </div>
   </div>
 </div>
@@ -1669,6 +1669,10 @@ function remplirSelect(id, options) {
 
 async function ouvrirFiches() {
   if (!utilisatriceId) return;
+  // Meme principe qu'ouvrirVideos/ouvrirProfil (signale 2026-12-18 pour Fiches
+  // aussi) : le message vocal d'accueil ne doit pas continuer a parler une
+  // fois sur l'ecran Fiches.
+  arreterLectureCourante();
   try {
     const tiers = await appelApi(`/fiches/disponibles/${utilisatriceId}`, { methode: "GET" });
     remplirSelect("ficheSelectClient", tiers.clients);
