@@ -1026,6 +1026,11 @@
 
   <button class="profil-enregistrer" onclick="enregistrerProfil()">Enregistrer</button>
   <div id="profilMessage"></div>
+
+  <!-- Manquait : une fois dans #vuePrincipale (apres commencer()), #vueAccueil
+       et son bouton "Changer de compte" ne sont plus jamais revus - aucun
+       moyen de se deconnecter (signale 2026-12-18). Reutilise seDeconnecter(). -->
+  <button class="profil-lien-suppr" onclick="seDeconnecter()">Se déconnecter</button>
 </div>
 
 <!-- Assistant propose une seule fois, juste apres une INSCRIPTION reussie
@@ -2275,7 +2280,13 @@ function seDeconnecter() {
   utilisatriceId = null;
   nomUtilisatrice = "";
   sessionId = null;
+  // Appelable depuis #vueAccueil ("Changer de compte") ou #vueProfil
+  // ("Se deconnecter", ajoute le 2026-12-18) : ferme les deux dans tous les
+  // cas, #vuePrincipale etant celui ou on se trouve reellement une fois
+  // connectee (voir commencer()).
   $("vueAccueil").style.display = "none";
+  $("vuePrincipale").classList.remove("visible");
+  $("vueProfil").classList.remove("visible");
   $("vueAuth").style.display = "flex";
 }
 
